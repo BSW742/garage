@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#f97316"/>
-  <!-- Simple house outline -->
-  <path d="M16 6 L26 14 L26 26 L6 26 L6 14 Z" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
-  <!-- Door arch -->
-  <path d="M13 26 L13 20 Q16 17 19 20 L19 26" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+  <rect width="32" height="32" rx="6" fill="#1f6f3f"/>
+  <path d="M6 20h20M9 20v3M23 20v3M8 20l2.5-6.5a2 2 0 0 1 1.9-1.3h7.2a2 2 0 0 1 1.9 1.3L24 20"
+        fill="none" stroke="#f7f6f1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

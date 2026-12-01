@@ -1,43 +1,26 @@
 import type { APIRoute } from 'astro';
-import { getAllListings } from '../lib/listings';
 
 export const GET: APIRoute = async ({ locals }) => {
-  const { DB } = (locals as any).runtime.env;
-  const listings = await getAllListings(DB);
+  const urls = ['/', '/llms.txt', '/openapi.json'];
+  try {
+    const db = (locals as any)?.runtime?.env?.DB;
+    if (db) {
+      const { results } = await db
+        .prepare("SELECT id, updated_at FROM cars WHERE status = 'live' ORDER BY created_at DESC LIMIT 5000")
+        .all();
+      for (const row of results ?? []) urls.push(`/cars/${(row as any).id}`);
+    }
+  } catch {
+    // A sitemap of the static pages beats a 500.
+  }
 
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://garage.co.nz/</loc>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>https://garage.co.nz/about</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://garage.co.nz/sell</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://garage.co.nz/llms.txt</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-${listings.map(listing => `  <url>
-    <loc>https://garage.co.nz/cars/${listing.id}</loc>
-    <lastmod>${listing.createdAt.split('T')[0]}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>`).join('\n')}
-</urlset>`;
+  const body =
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    urls.map((u) => `  <url><loc>https://garage.co.nz${u}</loc></url>`).join('\n') +
+    `\n</urlset>\n`;
 
-  return new Response(sitemap, {
-    headers: {
-      'Content-Type': 'application/xml',
-    },
+  return new Response(body, {
+    headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
   });
 };

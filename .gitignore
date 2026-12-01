@@ -22,3 +22,6 @@ Thumbs.db
 # Local secrets for wrangler / astro dev
 .dev.vars
 .dev.vars.*
+
+# astro generated types
+.astro/

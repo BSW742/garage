@@ -1,69 +1,34 @@
+// GET   /api/cars/{id} — the full record
+// PATCH /api/cars/{id} — change it, with the manage_token
+
 import type { APIRoute } from 'astro';
-import { getListingById } from '../../../lib/listings';
+import { getCar, updateListing } from '../../../lib/cars';
+import { CORS, fail, getDb, guard, json, readJsonBody } from '../../../lib/http';
 
-interface Runtime {
-  env: {
-    DB: D1Database;
-  };
-}
+export const OPTIONS: APIRoute = () => new Response(null, { status: 204, headers: CORS });
 
-interface D1Database {
-  prepare(query: string): D1PreparedStatement;
-}
+export const GET: APIRoute = ({ params, locals }) =>
+  guard(async () => {
+    const db = getDb(locals);
+    if (!db) return fail('Database unavailable.', 503);
 
-interface D1PreparedStatement {
-  bind(...values: unknown[]): D1PreparedStatement;
-  first<T = unknown>(): Promise<T | null>;
-}
-
-export const GET: APIRoute = async ({ params, locals }) => {
-  try {
-    const { DB } = (locals as { runtime: Runtime }).runtime.env;
-    const { id } = params;
-
-    if (!id) {
-      return new Response(JSON.stringify({ error: 'Listing ID required' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    const car = await getCar(db, params.id);
+    if (!car) {
+      return fail(`No car with id ${params.id}.`, 404, 'Ids are 10 characters and come from GET /api/cars.');
     }
-
-    const listing = await getListingById(DB, id);
-
-    if (!listing) {
-      return new Response(JSON.stringify({ error: 'Listing not found' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-
-    return new Response(JSON.stringify({
-      id: listing.id,
-      make: listing.make,
-      model: listing.model,
-      year: listing.year,
-      price: listing.price,
-      kms: listing.kms,
-      location: listing.location,
-      description: listing.description,
-      photos: listing.photos,
-      seller: {
-        email: listing.sellerContact.email,
-        phone: listing.sellerContact.phone || null,
-      },
-      url: `https://garage.co.nz/cars/${listing.id}`,
-      listedAt: listing.createdAt,
-    }), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      },
+    return json({
+      car,
+      note: 'Every field is seller-declared. faults is the seller\'s own disclosure, not an inspection.',
+      next: { enquire: `POST /api/cars/${car.id}/enquiries with {"buyer_email","message"}` },
     });
-  } catch (error) {
-    return new Response(JSON.stringify({ error: 'Failed to fetch listing' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-};
+  });
+
+export const PATCH: APIRoute = ({ params, request, locals }) =>
+  guard(async () => {
+    const db = getDb(locals);
+    if (!db) return fail('Database unavailable.', 503);
+
+    const body = await readJsonBody(request);
+    const car = await updateListing(db, { ...body, id: params.id });
+    return json({ car, updated: true });
+  });

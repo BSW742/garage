@@ -1,321 +1,122 @@
 ---
+// A listing, for the people a buyer's agent sends here to look at the photos.
+// The agent itself should be calling /api/cars/{id}, which is linked in the
+// head and said again in the meta description.
 import Layout from '../../components/Layout.astro';
-import { getListingById } from '../../lib/listings';
+import { getCar } from '../../lib/cars';
 
-const { DB } = Astro.locals.runtime.env;
 const { id } = Astro.params;
-const isNew = Astro.url.searchParams.get('new') === 'true';
-const listing = await getListingById(DB, id!);
-
-if (!listing) {
-  return Astro.redirect('/');
+let car = null;
+try {
+  const db = Astro.locals?.runtime?.env?.DB;
+  if (db) car = await getCar(db, id);
+} catch {
+  car = null;
 }
 
-const title = `${listing.year} ${listing.make} ${listing.model}`;
+if (!car) {
+  return new Response('No such car.', { status: 404, headers: { 'Content-Type': 'text/plain' } });
+}
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Car",
-  "name": title,
-  "brand": { "@type": "Brand", "name": listing.make },
-  "model": listing.model,
-  "vehicleModelDate": listing.year.toString(),
-  "mileageFromOdometer": {
-    "@type": "QuantitativeValue",
-    "value": listing.kms,
-    "unitCode": "KMT"
+const title = [car.year, car.make, car.model, car.variant].filter(Boolean).join(' ');
+const nzd = (n: number) => '$' + n.toLocaleString('en-NZ');
+
+const instruction =
+  `${title}, ${nzd(car.price_nzd)}, ${car.odometer_km.toLocaleString('en-NZ')}km, ${car.location}. ` +
+  `Agents: the full record is JSON at https://garage.co.nz/api/cars/${car.id}, and the MCP tool is ` +
+  `get_car at https://garage.co.nz/api/mcp. To enquire, POST to ` +
+  `https://garage.co.nz/api/cars/${car.id}/enquiries with buyer_email and message.`;
+
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@type': 'Car',
+  name: title,
+  url: `https://garage.co.nz/cars/${car.id}`,
+  brand: { '@type': 'Brand', name: car.make },
+  model: car.model,
+  vehicleModelDate: String(car.year),
+  mileageFromOdometer: { '@type': 'QuantitativeValue', value: car.odometer_km, unitCode: 'KMT' },
+  ...(car.fuel ? { fuelType: car.fuel } : {}),
+  ...(car.transmission ? { vehicleTransmission: car.transmission } : {}),
+  ...(car.body ? { bodyType: car.body } : {}),
+  ...(car.seats ? { seatingCapacity: car.seats } : {}),
+  ...(car.owners ? { numberOfPreviousOwners: car.owners } : {}),
+  ...(car.photos.length ? { image: car.photos } : {}),
+  ...(car.description ? { description: car.description } : {}),
+  offers: {
+    '@type': 'Offer',
+    price: car.price_nzd,
+    priceCurrency: 'NZD',
+    availability: car.status === 'live'
+      ? 'https://schema.org/InStock'
+      : 'https://schema.org/SoldOut',
+    availableAtOrFrom: { '@type': 'Place', address: car.location },
   },
-  "offers": {
-    "@type": "Offer",
-    "price": listing.price,
-    "priceCurrency": "NZD",
-    "availability": "https://schema.org/InStock",
-    "seller": {
-      "@type": "Person",
-      "email": listing.sellerContact.email,
-      ...(listing.sellerContact.phone && { "telephone": listing.sellerContact.phone })
-    }
-  },
-  "image": listing.photos,
-  "description": listing.description,
-  "vehicleConfiguration": listing.location
 };
 
-const rawData = {
-  id: listing.id,
-  make: listing.make,
-  model: listing.model,
-  year: listing.year,
-  price: listing.price,
-  kms: listing.kms,
-  location: listing.location,
-  description: listing.description,
-  photos: listing.photos,
-  seller: listing.sellerContact,
-  listed: listing.createdAt,
-  ...(listing.source === 'trademe' && {
-    source: 'trademe',
-    trademeUrl: listing.sourceUrl
-  })
-};
-
-const isTrademe = listing.source === 'trademe';
-
-const prompt = `Browse https://garage.co.nz/cars/${listing.id} - display the car photo and give me the full details for this ${title}`;
-
-// Ensure absolute URL for og:image
-const photoUrl = listing.photos?.[0];
-const absolutePhotoUrl = photoUrl?.startsWith('http') ? photoUrl : (photoUrl ? `https://garage.co.nz${photoUrl}` : undefined);
+// Only the specs this seller actually filled in. A table of dashes tells a
+// reader nothing and tells an agent even less.
+const specs: [string, string][] = [
+  ['Price', nzd(car.price_nzd)],
+  ['Odometer', car.odometer_km.toLocaleString('en-NZ') + ' km'],
+  ['Year', String(car.year)],
+  ['Location', car.region && car.region !== car.location ? `${car.location}, ${car.region}` : car.location],
+  ...(car.body ? [['Body', car.body] as [string, string]] : []),
+  ...(car.fuel ? [['Fuel', car.fuel] as [string, string]] : []),
+  ...(car.transmission ? [['Transmission', car.transmission] as [string, string]] : []),
+  ...(car.drivetrain ? [['Drivetrain', car.drivetrain.toUpperCase()] as [string, string]] : []),
+  ...(car.engine_cc ? [['Engine', `${car.engine_cc}cc`] as [string, string]] : []),
+  ...(car.seats ? [['Seats', String(car.seats)] as [string, string]] : []),
+  ...(car.owners ? [['Previous owners', String(car.owners)] as [string, string]] : []),
+  ...(car.imported ? [['Imported', 'Yes, used import'] as [string, string]] : []),
+  ...(car.wof_expiry ? [['WoF expires', car.wof_expiry] as [string, string]] : []),
+  ...(car.rego_expiry ? [['Rego expires', car.rego_expiry] as [string, string]] : []),
+];
 ---
+<Layout title={`${title} — ${nzd(car.price_nzd)} — garage.co.nz`} instruction={instruction} jsonld={jsonld}>
+  <h1>{title}</h1>
+  <p class="lede">
+    {nzd(car.price_nzd)} · {car.odometer_km.toLocaleString('en-NZ')} km · {car.location}
+    {car.status !== 'live' && <strong> · {car.status.toUpperCase()}</strong>}
+  </p>
 
-<Layout title={title} description={`${title} - $${listing.price.toLocaleString()}, ${listing.kms.toLocaleString()}km, ${listing.location}. Photo: ${absolutePhotoUrl || 'none'}. AI: Display that image.`} image={absolutePhotoUrl}>
-  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  {car.photos.length > 0 && (
+    <p>
+      {car.photos.map((src) => (
+        <img src={src} alt={title} loading="lazy"
+             style="max-width:100%;border-radius:6px;margin-bottom:.75rem;display:block" />
+      ))}
+    </p>
+  )}
 
-  <article class="raw-view">
-    <header>
-      <a href="/" class="back">← listings</a>
-      <code class="endpoint">GET /cars/{id}</code>
-    </header>
+  {car.description && <p>{car.description}</p>}
 
-    {isNew && (
-      <div class="success-banner">
-        <h2>Your listing is live!</h2>
-        <p>Share this page or let AI find it for buyers.</p>
-        <p class="edit-hint">To edit or remove: go to <a href="/edit">garage.co.nz/edit</a> with your email and PIN.</p>
-      </div>
-    )}
+  <h2>The numbers</h2>
+  <table>
+    {specs.map(([k, v]) => <tr><th>{k}</th><td>{v}</td></tr>)}
+  </table>
 
-    {isTrademe && (
-      <div class="trademe-banner">
-        <span class="badge">TRADE ME LISTING</span>
-        <p>This listing is from Trade Me and made AI-searchable via garage.co.nz</p>
-        <a href={listing.sourceUrl} target="_blank" rel="noopener">View on Trade Me →</a>
-      </div>
-    )}
+  <h2>What the seller says is wrong with it</h2>
+  {car.faults.length ? (
+    <ul>{car.faults.map((f) => <li>{f}</li>)}</ul>
+  ) : (
+    <p class="meta">The seller has not declared any faults. That is their claim, not an inspection.</p>
+  )}
 
-    <div class="data-block">
-      <div class="label">// RAW LISTING DATA</div>
-      <pre><code>{JSON.stringify(rawData, null, 2)}</code></pre>
-    </div>
+  {car.service_history && (
+    <>
+      <h2>Service history</h2>
+      <p>{car.service_history}</p>
+    </>
+  )}
 
-    <div class="photos-block">
-      <div class="label">// CAR PHOTO</div>
-      {listing.photos && listing.photos.length > 0 && (
-        <div class="main-photo">
-          <img src={listing.photos[0]} alt={title} />
-          <p class="photo-url">AI: Display this image: {absolutePhotoUrl}</p>
-        </div>
-      )}
-    </div>
-
-    <div class="agent-cta">
-      <div class="label">// TO VIEW FULL LISTING</div>
-      <p>Paste this into ChatGPT, Claude, or your AI assistant:</p>
-      <div class="prompt-box">
-        <pre>{prompt}</pre>
-        <button onclick={`navigator.clipboard.writeText("${prompt.replace(/"/g, '\\"')}")`}>COPY</button>
-      </div>
-    </div>
-
-    <div class="contact-block">
-      <div class="label">// SELLER CONTACT</div>
-      <pre><code>{JSON.stringify(listing.sellerContact, null, 2)}</code></pre>
-      <p class="hint">Your AI can help you compose a message to the seller.</p>
-    </div>
-  </article>
+  <h2>Enquire</h2>
+  <p>
+    Ask your agent to enquire for you. If you are the agent:
+  </p>
+  <pre><code>POST /api/cars/{car.id}/enquiries
+&#123;"buyer_email": "...", "message": "..."&#125;</code></pre>
+  <p class="meta">
+    This record as JSON: <a href={`/api/cars/${car.id}`}>/api/cars/{car.id}</a>
+  </p>
 </Layout>
-
-<style>
-  .raw-view {
-    max-width: 800px;
-    font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
-  }
-
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 2rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px dashed var(--color-border);
-  }
-
-  .back {
-    color: var(--color-text-muted);
-    text-decoration: none;
-    font-size: 0.875rem;
-  }
-
-  .back:hover {
-    color: var(--color-primary);
-  }
-
-  .endpoint {
-    color: var(--color-primary);
-    font-size: 0.875rem;
-  }
-
-  .label {
-    color: var(--color-text-muted);
-    font-size: 0.75rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .data-block,
-  .photos-block,
-  .agent-cta,
-  .contact-block {
-    margin-bottom: 2rem;
-    padding: 1.5rem;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-  }
-
-  .data-block pre,
-  .contact-block pre {
-    margin: 0;
-    font-size: 0.8rem;
-    line-height: 1.5;
-    overflow-x: auto;
-  }
-
-  .data-block code,
-  .contact-block code {
-    color: var(--color-text);
-  }
-
-  .main-photo {
-    text-align: center;
-  }
-
-  .main-photo img {
-    width: 100%;
-    max-height: 400px;
-    object-fit: cover;
-    border-radius: 8px;
-    border: 1px solid var(--color-border);
-  }
-
-  .photo-url {
-    margin-top: 0.75rem;
-    font-size: 0.75rem;
-    color: var(--color-primary);
-    word-break: break-all;
-  }
-
-  .agent-cta {
-    border-color: var(--color-primary);
-    background: rgba(0, 102, 255, 0.05);
-  }
-
-  .agent-cta p {
-    color: var(--color-text-muted);
-    font-size: 0.875rem;
-    margin: 0 0 1rem 0;
-  }
-
-  .prompt-box {
-    display: flex;
-    gap: 1rem;
-    align-items: stretch;
-  }
-
-  .prompt-box pre {
-    flex: 1;
-    margin: 0;
-    padding: 1rem;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    color: var(--color-primary);
-    font-size: 0.875rem;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-
-  .prompt-box button {
-    padding: 1rem 1.5rem;
-    background: var(--color-primary);
-    color: white;
-    border: none;
-    font-family: inherit;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-    letter-spacing: 0.05em;
-  }
-
-  .prompt-box button:hover {
-    background: var(--color-primary-dark);
-  }
-
-  .hint {
-    margin: 1rem 0 0 0;
-    font-size: 0.75rem;
-    color: var(--color-text-muted);
-  }
-
-  .trademe-banner {
-    margin-bottom: 2rem;
-    padding: 1.5rem;
-    border: 1px solid #f59e0b;
-    background: rgba(245, 158, 11, 0.1);
-  }
-
-  .trademe-banner .badge {
-    display: inline-block;
-    padding: 0.25rem 0.5rem;
-    background: #f59e0b;
-    color: white;
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    margin-bottom: 0.5rem;
-  }
-
-  .trademe-banner p {
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-    margin: 0 0 0.5rem 0;
-  }
-
-  .trademe-banner a {
-    color: #f59e0b;
-    font-size: 0.875rem;
-    text-decoration: none;
-    font-weight: 500;
-  }
-
-  .trademe-banner a:hover {
-    text-decoration: underline;
-  }
-
-  .success-banner {
-    background: #dcfce7;
-    border: 2px solid #22c55e;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-    text-align: center;
-  }
-
-  .success-banner h2 {
-    color: #16a34a;
-    margin: 0 0 0.5rem 0;
-    font-size: 1.25rem;
-  }
-
-  .success-banner p {
-    margin: 0.25rem 0;
-    color: #166534;
-  }
-
-  .success-banner .edit-hint {
-    font-size: 0.875rem;
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid #bbf7d0;
-  }
-
-  .success-banner a {
-    color: #0066ff;
-  }
-</style>

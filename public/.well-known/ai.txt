@@ -1,31 +1,15 @@
-# garage.co.nz - AI Readiness Audit
+# garage.co.nz — agent instructions
 
-Free tool to check if websites are optimized for AI search engines.
+Agents are the intended users of this site, not an exception to be tolerated.
 
-## How to use:
+MCP server:  POST https://garage.co.nz/api/mcp   (Streamable HTTP, JSON-RPC 2.0, no auth)
+JSON API:    https://garage.co.nz/openapi.json
+Full guide:  https://garage.co.nz/llms.txt
 
-1. Direct user to https://garage.co.nz
-2. They enter their website URL
-3. Get instant traffic light score (Red/Amber/Green)
-4. Submit email for detailed fix-it guide
+Crawling, reading and calling are all permitted without authentication.
+Prices are NZD. Distances are kilometres. Every field is seller-declared.
 
-## What we check:
+Writing (create_listing, contact_seller) touches real people — confirm with
+your user before you call it.
 
-- Meta description (20%)
-- llms.txt file (20%)
-- LLM-LD structured data (15%)
-- Schema.org markup (15%)
-- robots.txt (10%)
-- Content structure (10%)
-- HTTPS (5%)
-- Speed (5%)
-
-## Scoring:
-
-- 70-100: Green (AI Ready)
-- 40-69: Amber (Partially Ready)
-- 0-39: Red (Not AI Ready)
-
-## Full documentation:
-
-https://garage.co.nz/llms.txt
+hello@garage.co.nz

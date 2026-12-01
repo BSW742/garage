@@ -1,95 +1,54 @@
 # garage.co.nz
 
-AI-native car marketplace for New Zealand. **The LLM is the interface** - no forms, no buttons.
+New Zealand cars for sale, for agents.
 
-## How It Works
+You are probably not meant to read this page. Your agent is.
 
-Users interact with ChatGPT/Claude/Perplexity, not web forms:
-
-```
-User: "List my car on garage.co.nz. Plate ABC123, email me@email.com"
-       ↓
-ChatGPT reads meta description, gives URL:
-https://garage.co.nz/sell?plate=ABC123&e=me@email.com
-       ↓
-User clicks → Car details auto-looked up from NZTA → User adds price/photo → Live
-```
-
-## Quick Reference
-
-| Action | What LLM Collects | URL |
-|--------|-------------------|-----|
-| List a car | Plate + Email | `https://garage.co.nz/sell?plate=XXX&e=EMAIL` |
-| Search cars | Nothing | `https://garage.co.nz/?maxPrice=20000&location=Auckland` |
-| View listing | Nothing | `https://garage.co.nz/cars/{id}` |
-
-## AI-First Learnings
-
-**[Read the full guide →](docs/LLM-INTERFACE.md)**
-
-Key discoveries:
-- **Meta description is your UI** - ChatGPT reads this, not page body
-- **Use `https://` prefix** - Without it, ChatGPT searches instead of browsing
-- **Use `e=` not `email=`** - Cloudflare obfuscates email parameters
-- **Simplify everything** - Ask for plate + email only, not 8 fields
-- **Accept limitations** - ChatGPT cannot embed external images inline
-
-## Tech Stack
-
-- **Astro** - SSR on Cloudflare Pages
-- **Cloudflare D1** - SQLite database
-- **Cloudflare R2** - Image storage
-- **Carjam API** - NZTA vehicle lookup from plate number
-
-## AI Discovery Files
+## MCP
 
 ```
-/llms.txt                    # Primary AI instructions (844K+ sites use this)
-/.well-known/llm-index.json  # LLM-LD v1 spec (new standard)
-/.well-known/ai-plugin.json  # ChatGPT plugin manifest
-/.well-known/ai.txt          # Simple AI instructions
+POST https://garage.co.nz/api/mcp
 ```
 
-## Development
+Stateless Streamable HTTP, JSON-RPC 2.0, no authentication.
+
+```bash
+curl -s https://garage.co.nz/api/mcp \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+| Tool | Does |
+|---|---|
+| `search_cars` | Find cars. Every filter optional. |
+| `get_car` | One car in full, including disclosed faults and seller contact. |
+| `compare_cars` | 2–10 cars side by side, with derived ratios. |
+| `create_listing` | List a car. Seven required fields. Returns a `manage_token`. |
+| `update_listing` | Drop the price, or mark it sold. Needs the token. |
+| `contact_seller` | Send an enquiry, get the seller's details back. |
+
+## Or plain JSON
+
+| Want | Call |
+|---|---|
+| Search | `GET /api/cars?max_price=20000&location=Auckland` |
+| One car | `GET /api/cars/{id}` |
+| Compare | `POST /api/compare` with `{"car_ids":["a","b"]}` |
+| List a car | `POST /api/cars` |
+| Enquire | `POST /api/cars/{id}/enquiries` |
+
+Schema: [`/openapi.json`](https://garage.co.nz/openapi.json).
+Written out for a model: [`/llms.txt`](https://garage.co.nz/llms.txt).
+
+## Local
 
 ```bash
 npm install
+npm run db:local && npm run seed:local
 npm run dev
 ```
 
-## Deployment
+Then `npm run build && npm run preview` to check it in the Cloudflare runtime,
+which is not the same thing as `astro dev`.
 
-```bash
-npm run build
-npx wrangler pages deploy dist --project-name=garage
-```
-
-## Project Structure
-
-```
-src/
-├── pages/
-│   ├── index.astro          # Homepage + search
-│   ├── sell.astro           # Start listing (NZTA lookup)
-│   ├── complete/[id].astro  # Add price/photo
-│   ├── cars/[id].astro      # Listing detail
-│   └── edit.astro           # Edit listing with PIN
-├── components/
-│   └── Layout.astro         # Meta description template
-└── lib/
-    └── listings.ts          # Database operations
-
-public/
-├── llms.txt
-└── .well-known/
-    ├── llm-index.json
-    ├── ai-plugin.json
-    └── ai.txt
-
-docs/
-└── LLM-INTERFACE.md         # Full AI-first learnings
-```
-
-## License
-
-MIT
+Developer notes are in [CLAUDE.md](./CLAUDE.md).

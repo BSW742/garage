@@ -1,24 +1,24 @@
 {
   "name": "garage",
   "type": "module",
-  "version": "0.0.1",
+  "version": "2.0.0",
+  "private": true,
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro",
-    "youtube": "node scripts/youtube.mjs"
+    "preview": "wrangler pages dev ./dist",
+    "deploy": "astro build && wrangler pages deploy ./dist",
+    "db:local": "wrangler d1 execute garage-db --local --file=./schema.sql",
+    "db:remote": "wrangler d1 execute garage-db --remote --file=./schema.sql",
+    "seed:local": "wrangler d1 execute garage-db --local --file=./seed.sql"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.120.0",
     "@astrojs/cloudflare": "^12.6.13",
-    "@astrojs/node": "^9.5.5",
-    "@cloudflare/puppeteer": "^1.0.6",
     "astro": "^5.17.1",
-    "nanoid": "^5.1.7",
-    "postal-mime": "^3.0.0"
+    "nanoid": "^5.1.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260317.1"
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "wrangler": "^4.170.0"
   }
 }
