@@ -139,7 +139,7 @@ export async function collectThemeEvidence(html: string, baseUrl: string): Promi
       .concat([...html.matchAll(/href=["']([^"']+\.css[^"']*)["']/gi)].map((m) => m[1]));
     const seen = new Set<string>();
     for (const href of hrefs) {
-      if (seen.size >= 4) break;
+      if (seen.size >= 6) break;
       let full: string;
       try { full = new URL(href, baseUrl).toString(); } catch { continue; }
       // Wherever the page keeps them. Small-business sites are mostly
@@ -191,32 +191,55 @@ export async function screenshotForTheme(
   accountId: string | undefined,
   token: string | undefined,
   url: string
-): Promise<string | null> {
-  if (!accountId || !token) return null;
-  try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/browser-rendering/screenshot`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          url,
-          viewport: { width: 1280, height: 1600 },
-          gotoOptions: { waitUntil: 'networkidle2', timeout: 15000 },
-        }),
-        signal: AbortSignal.timeout(30_000),
+): Promise<{ b64: string | null; why: string }> {
+  if (!accountId || !token) return { b64: null, why: 'no browser credentials' };
+  // Two tries with different patience: networkidle2 gives the truest picture,
+  // but a site that never goes quiet — chat beacons, analytics — times it out,
+  // and a plain load screenshot beats no screenshot at all.
+  let why = '';
+  for (const wait of ['networkidle2', 'load'] as const) {
+    try {
+      const res = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${accountId}/browser-rendering/screenshot`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url,
+            viewport: { width: 1280, height: 1600 },
+            gotoOptions: { waitUntil: wait, timeout: 20000 },
+          }),
+          signal: AbortSignal.timeout(45_000),
+        }
+      );
+      // The endpoint answers two ways: raw PNG bytes, or the JSON envelope
+      // the other browser-rendering endpoints use, with base64 in result.
+      // Sniff the content-type rather than assuming either.
+      const type = res.headers.get('content-type') || '';
+      if (!res.ok) {
+        why = `screenshot HTTP ${res.status}: ${(await res.text()).slice(0, 140)}`;
+        continue;
       }
-    );
-    if (!res.ok) return null;
-    const buf = new Uint8Array(await res.arrayBuffer());
-    let bin = '';
-    for (let i = 0; i < buf.length; i += 0x8000) {
-      bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      if (type.includes('json')) {
+        const body: any = await res.json().catch(() => null);
+        const b64 = typeof body?.result === 'string'
+          ? body.result.replace(/^data:image\/\w+;base64,/, '')
+          : null;
+        if (b64) return { b64, why: 'json envelope' };
+        why = 'json envelope without result';
+        continue;
+      }
+      const buf = new Uint8Array(await res.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) {
+        bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      }
+      return { b64: btoa(bin), why: `binary ${type}` };
+    } catch (e) {
+      why = 'threw: ' + (e instanceof Error ? e.message : String(e)).slice(0, 100);
     }
-    return btoa(bin);
-  } catch {
-    return null;
   }
+  return { b64: null, why };
 }
 
 /**
@@ -261,8 +284,9 @@ export async function askForTheme(
             ` "confidence": <"high"|"low">}\n\n` +
             `Rules: choose stand-ins by personality (chunky warm serif -> Fraunces; geometric sans -> Figtree or Poppins; ` +
             `elegant serif -> Playfair Display; brutal caps -> Archivo Black). Omit any palette field you are not sure of — ` +
-            `ignore greys, near-whites and framework defaults when picking the accent. If the evidence is too thin to be ` +
-            `sure of even the fonts, reply exactly null.` },
+            `ignore greys, near-whites and framework defaults when picking the accent. The screenshot alone is a ` +
+            `sufficient basis: thin CSS evidence with a clear screenshot is a normal case, not a reason to decline. ` +
+            `Reply exactly null only if you cannot judge the fonts from either.` },
           ],
         }],
       }),

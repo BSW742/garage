@@ -33,6 +33,17 @@ const MODEL = 'claude-sonnet-5';
 const MAX_PER_DAY = 24;
 const MAX_OUT = 2000;
 
+// The endpoint's own stop, independent of whether anything is scheduled to call
+// it. The cron trigger lives in Cloudflare, not in the repository, so the state
+// of sites-worker/wrangler.toml is a statement of intent and nothing more —
+// whanganuiyogacentre was built six hours after the hourly job was "cancelled",
+// because a commented-out crons line leaves the old schedule firing.
+//
+// This is the half of the switch that ships with the site. Set it false to
+// start spawning again; the schedule has to come back too, and that is a
+// separate deploy of sites-worker with a real crons list.
+const PARKED = true;
+
 // Some pages are simply longer than others and the cap has to know it. A club
 // carries grades, sponsors, a draw, subs, training nights, a committee and the
 // numbers; a hall carries rooms, capacities, an inventory and the bond. At 2000
@@ -333,6 +344,12 @@ Prices should be real numbers in local currency, not "from $X". Nothing about AI
 // Pass wait: true to get the old blocking behaviour. It is only useful for the
 // leaner styles, and only for testing by hand.
 export const POST: APIRoute = async ({ request, locals }) => {
+  // Before the key, before the database, before a cent: a caller holding the
+  // right token still gets nothing, and anyone can see the job is off without
+  // one. That last part is the point — the only honest way to check a cron is
+  // stopped is to ask the thing that would do the work.
+  if (PARKED) return json({ ok: false, why: 'parked', spawned: false }, 503);
+
   const env = (locals.runtime?.env as any) || {};
   const ctx = (locals.runtime as any)?.ctx;
   const db = env.DB;

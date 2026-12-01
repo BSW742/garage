@@ -215,10 +215,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (apiKey && scraped.themeEvidence) {
       try {
         const shot = await screenshotForTheme(env.CF_ACCOUNT_ID, env.CF_BROWSER_TOKEN, url);
-        scraped.theme = await askForTheme(apiKey, scraped.themeEvidence, url, shot);
+        scraped.theme = await askForTheme(apiKey, scraped.themeEvidence, url, shot.b64);
         (scraped as any).themeNote = scraped.theme
-          ? 'ok'
-          : `judged no-theme from ${scraped.themeEvidence.length} chars of evidence: ${scraped.themeEvidence.slice(0, 160)}`;
+          ? (shot.b64 ? 'ok, judged with screenshot' : 'ok, evidence only')
+          : `judged no-theme (screenshot ${shot.b64 ? 'attached' : 'MISSING: ' + shot.why}) from ${scraped.themeEvidence.length} chars of evidence: ${scraped.themeEvidence.slice(0, 120)}`;
       } catch (e) {
         scraped.theme = null;
         (scraped as any).themeNote = 'threw: ' + (e instanceof Error ? e.message : String(e)).slice(0, 200);
