@@ -70,6 +70,9 @@ export interface Site {
   description: string | null;
   status: SiteStatus;
   built_by: string | null;
+  // Whether this site appears in the gallery on garage.co.nz. On by default;
+  // update_site with listed false takes one out without taking it offline.
+  listed: boolean;
   created_at: string;
   updated_at: string;
   url: string;
@@ -297,6 +300,7 @@ function toSite(row: any): Site {
     description: row.description ?? null,
     status: row.status,
     built_by: row.built_by ?? null,
+    listed: Boolean(row.listed),
     created_at: row.created_at,
     updated_at: row.updated_at,
     url: siteOrigin(row.slug),
@@ -316,7 +320,7 @@ function toPage(row: any, includeHtml: boolean): Page | Omit<Page, 'html'> {
 }
 
 // Never selects edit_key_hash. The only code that reads it is authorise().
-const SITE_COLUMNS = 'slug, title, description, status, built_by, created_at, updated_at';
+const SITE_COLUMNS = 'slug, title, description, status, built_by, listed, created_at, updated_at';
 
 export async function findSite(db: D1Database, slug: unknown): Promise<Site | null> {
   const clean = normaliseSlug(slug);
@@ -349,16 +353,38 @@ export async function getPage(db: D1Database, args: Record<string, unknown>) {
 
 export async function listSites(db: D1Database, args: Record<string, unknown> = {}) {
   const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100);
+  // listed_only is what the gallery uses, so that one site can be pulled out
+  // of it without being taken offline.
+  const listedOnly = args.listed_only === true;
   const { results } = await db
     .prepare(
       `SELECT s.${SITE_COLUMNS.split(', ').join(', s.')}, COUNT(p.id) AS page_count
        FROM sites s LEFT JOIN pages p ON p.site_slug = s.slug
-       WHERE s.status = 'live'
+       WHERE s.status = 'live'${listedOnly ? ' AND s.listed = 1' : ''}
        GROUP BY s.slug ORDER BY s.updated_at DESC LIMIT ?`,
     )
     .bind(limit)
     .all();
   return (results ?? []).map((r: any) => ({ ...toSite(r), page_count: Number(r.page_count) }));
+}
+
+// Totals for the homepage. Counting is anonymous — it says how much has been
+// built here without naming anybody's unreleased redesign.
+export async function platformStats(db: D1Database) {
+  const row = await db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM sites WHERE status = 'live') AS sites,
+              (SELECT COUNT(*) FROM pages) AS pages,
+              (SELECT COUNT(*) FROM assets) AS assets,
+              (SELECT COALESCE(SUM(bytes), 0) FROM assets) AS bytes`,
+    )
+    .first<any>();
+  return {
+    sites: Number(row?.sites ?? 0),
+    pages: Number(row?.pages ?? 0),
+    assets: Number(row?.assets ?? 0),
+    bytes: Number(row?.bytes ?? 0),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -402,6 +428,7 @@ export async function createSite(db: D1Database, args: Record<string, unknown>) 
 
   // A key the user chose is one they can repeat to a different agent next
   // week, which is the entire point. One we invented is better than nothing.
+  const listed = args.listed === false ? 0 : 1;
   const chosen = args.edit_key === undefined || args.edit_key === null || args.edit_key === '';
   const edit_key = chosen ? nanoid(24) : checkEditKey(args.edit_key);
 
@@ -418,13 +445,13 @@ export async function createSite(db: D1Database, args: Record<string, unknown>) 
   const stamp = now();
   await db
     .prepare(
-      `INSERT INTO sites (slug, title, description, edit_key_hash, status, built_by, contact_email, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'live', ?, ?, ?, ?)`,
+      `INSERT INTO sites (slug, title, description, edit_key_hash, status, built_by, contact_email, listed, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'live', ?, ?, ?, ?, ?)`,
     )
-    .bind(slug, title, description, await hashKey(slug, edit_key), built_by, contact_email, stamp, stamp)
+    .bind(slug, title, description, await hashKey(slug, edit_key), built_by, contact_email, listed, stamp, stamp)
     .run();
 
-  return { site: toSite({ slug, title, description, status: 'live', built_by, created_at: stamp, updated_at: stamp }), edit_key, generated: chosen };
+  return { site: toSite({ slug, title, description, status: 'live', built_by, listed, created_at: stamp, updated_at: stamp }), edit_key, generated: chosen };
 }
 
 // The authorisation gate is shared with publish.ts, which owns bulk writes,
@@ -571,13 +598,20 @@ export async function updateSite(db: D1Database, args: Record<string, unknown>) 
     sets.push('status = ?');
     binds.push(status);
   }
+  if (args.listed !== undefined) {
+    if (typeof args.listed !== 'boolean') {
+      throw new InputError(`listed must be true or false. Received ${JSON.stringify(args.listed)}.`);
+    }
+    sets.push('listed = ?');
+    binds.push(args.listed ? 1 : 0);
+  }
   if (args.new_edit_key !== undefined) {
     sets.push('edit_key_hash = ?');
     binds.push(await hashKey(site.slug, checkEditKey(args.new_edit_key)));
   }
 
   if (!sets.length) {
-    throw new InputError('Nothing to update. Send at least one of: title, description, status, contact_email, new_edit_key.');
+    throw new InputError('Nothing to update. Send at least one of: title, description, status, listed, contact_email, new_edit_key.');
   }
 
   const stamp = now();
