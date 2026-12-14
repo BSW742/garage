@@ -17,10 +17,12 @@ operating the platform, because the platform has no UI to operate.
 ## The interface, in order of preference
 
 1. **MCP** — `POST /api/mcp`. Stateless Streamable HTTP, JSON-RPC 2.0, no auth.
-   Eleven tools, in two groups. The six that run a site: `create_site`,
+   Sixteen tools, in three groups. The six that run a site: `create_site`,
    `set_page`, `get_site`, `get_page`, `delete_page`, `update_site`. The five
    that let an agent rebuild a real one: `upload_asset`, `list_assets`,
-   `set_pages`, `preview_site`, `restore_version`.
+   `set_pages`, `preview_site`, `restore_version`. The five that run a prize
+   wheel: `create_spin_to_win`, `configure_spin_to_win`,
+   `get_spin_to_win_entries`, `get_spin_to_win_stats`, `disable_spin_to_win`.
 2. **Plain JSON** — `/api/sites`, `/api/sites/{slug}`,
    `/api/sites/{slug}/pages`. For agents that can only fetch a URL.
 3. **HTML** — the apex is the pitch. Every site is its own hostname,
@@ -94,11 +96,23 @@ it shows up everywhere at once.
     year. Uploading the same bytes twice is one object. No JavaScript files:
     a `.js` served from the site's origin is indistinguishable from the page's
     own code, and nothing about a brochure site needs it.
-15. **Every overwrite keeps a version.** `writeLivePage` snapshots before it
+15. **The wheel's promises are commitments, not defaults.** Four of them, and
+    they are printed on somebody else's website where their customers read
+    them. The draw happens server-side against published weights and is never
+    nudged. The wheel prints its own odds. Every slice is a prize, so there is
+    no losing slot. Garage never emails a collected address — there is no code
+    anywhere that does. Changing the wording is fine; changing a promise needs
+    asking. `src/lib/spin.ts` carries the reasoning.
+16. **A feature's state never lives in the page.** The wheel's odds, stock and
+    entries are in D1 and the draw is a server call, because a promotion whose
+    odds live in client-side JavaScript is one the visitor can read and the
+    owner can be accused of rigging. Anything built next to it — forms, carts
+    — follows the same split: markup in the page, truth on the server.
+17. **Every overwrite keeps a version.** `writeLivePage` snapshots before it
     writes, which is what makes `set_page` safe to call as often as a
     conversation needs. Restoring is itself a write, so it versions too and is
     therefore reversible.
-16. **Decode the path yourself.** Reading `url.pathname` in middleware gives
+18. **Decode the path yourself.** Reading `url.pathname` in middleware gives
     you the percent-encoded form. Astro used to decode route params for us;
     forgetting it turns `/About%20Us` into `about-20us` and loses the page.
 

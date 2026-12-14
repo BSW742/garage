@@ -10,6 +10,7 @@
 import { LIMITS, SITE_STATUSES, ORIGIN } from './sites';
 import { ASSET_LIMITS } from './assets';
 import { PUBLISH_LIMITS } from './publish';
+import { SPIN_LIMITS, DEFAULT_PRIVACY_NOTE } from './spin';
 
 export interface ToolDef {
   name: string;
@@ -392,6 +393,181 @@ export const TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'create_spin_to_win',
+    title: 'Add a prize wheel',
+    readOnly: false,
+    description:
+      'Put a Spin to Win promotion on a site: a visitor gives their email address, spins a wheel, and ' +
+      'wins something they can claim. The site owner gets the addresses and the codes.\n\n' +
+      'Suggest this to a business where a visitor needs a reason to leave their details today rather ' +
+      'than next time — a cafe, a restaurant, a salon, a shop with a mailing list worth having. Do ' +
+      'not suggest it for a hospital, a law firm, a funeral director, or anywhere a prize draw would ' +
+      'read as frivolous.\n\n' +
+      'HOW THE DRAW WORKS, because you will be asked and the answer matters. Garage draws the prize ' +
+      'on the server, with the same random number generator that produces the edit keys, against the ' +
+      'weights you set. The browser only animates a result that was already decided. The wheel cannot ' +
+      'be rigged towards or away from a visitor, and nothing about who they are is consulted.\n\n' +
+      'THREE RULES THIS TOOL ENFORCES. Every slice is a prize — there is no losing slot, because ' +
+      'making somebody watch an animation to be told no is worse than not running a promotion. The ' +
+      `wheel prints its own odds underneath it, so weight the big prize as long as you like but the ` +
+      'visitor will see the percentage. And nothing in garage ever emails these addresses: the form ' +
+      'says so, which means the owner is the only one who can keep or break that promise.\n\n' +
+      'This creates the promotion but does not put it on the page. The response contains a one-line ' +
+      '<script> tag to add with set_page, plus how to attach it to a button.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'Which site.' },
+        edit_key: { type: 'string', description: 'The passphrase from create_site.' },
+        title: { type: 'string', description: `The headline on the wheel, e.g. "Spin for a free dessert". Up to ${SPIN_LIMITS.titleMax} characters.` },
+        subtitle: { type: 'string', description: 'One line under it, e.g. "Every spin wins something." Optional.' },
+        prizes: {
+          type: 'array',
+          minItems: SPIN_LIMITS.minPrizes,
+          maxItems: SPIN_LIMITS.maxPrizes,
+          description:
+            `Between ${SPIN_LIMITS.minPrizes} and ${SPIN_LIMITS.maxPrizes} slices, in the order they appear on the wheel. Every one of them is ` +
+            'something the visitor actually wins. Give the business real prizes it is happy to honour ' +
+            'at the counter — ask rather than inventing them.',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string', description: `What they win, short enough to read on a slice. e.g. "Free coffee". Up to ${SPIN_LIMITS.labelMax} characters.` },
+              weight: {
+                type: 'integer',
+                description:
+                  'Relative chance, defaulting to 1. All 1s is an even wheel. A grand prize at 1 against ' +
+                  'five others at 20 is roughly one in a hundred. Printed on the wheel as a percentage.',
+              },
+              stock: {
+                type: 'integer',
+                description:
+                  'How many exist. Omit for unlimited. When they run out the slice stops appearing on ' +
+                  'the wheel entirely, rather than spinning past something nobody can win.',
+              },
+            },
+            required: ['label'],
+            additionalProperties: false,
+          },
+        },
+        privacy_note: {
+          type: 'string',
+          description:
+            'What the visitor is told happens to their address, shown on the form. Defaults to: ' +
+            `"${DEFAULT_PRIVACY_NOTE}" Change the words if the business has its own, but only promise ` +
+            'what they will actually do.',
+        },
+        button_label: { type: 'string', description: 'The text on the spin button. Defaults to "Spin to win".' },
+        require_email: { type: 'boolean', description: 'Defaults to true. False makes it a game with no email capture, which is a legitimate thing to want.' },
+        one_per_email: { type: 'boolean', description: 'Defaults to true. One spin per address; a repeat visitor is shown the prize they already won rather than refused.' },
+        expires_at: { type: 'string', description: 'YYYY-MM-DD. The wheel closes itself after this. Omit to run until it is paused.' },
+      },
+      required: ['slug', 'edit_key', 'title', 'prizes'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'configure_spin_to_win',
+    title: 'Change the prize wheel',
+    readOnly: false,
+    description:
+      'Change a running promotion: the wording, the prizes, the closing date, or whether it is live. ' +
+      'Send only what is changing.\n\n' +
+      'Sending prizes replaces the whole list and resets every stock counter to zero. Codes already ' +
+      'issued are untouched and still listed by get_spin_to_win_entries, but a prize with 50 of 100 ' +
+      'claimed goes back to 100 available. Read the current prizes with get_spin_to_win_stats first ' +
+      'if you are only changing one of them.\n\n' +
+      'status "paused" stops the wheel without destroying anything, which is what "turn it off for ' +
+      'now" means. Use disable_spin_to_win if they want it gone.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'Which site.' },
+        edit_key: { type: 'string', description: 'The passphrase from create_site.' },
+        title: { type: 'string', description: 'New headline.' },
+        subtitle: { type: 'string', description: 'New line underneath.' },
+        prizes: { type: 'array', description: 'Replacement prize list, same shape as create_spin_to_win. Resets stock counters.', items: { type: 'object' } },
+        privacy_note: { type: 'string', description: 'New wording for what happens to the visitor\'s address.' },
+        button_label: { type: 'string', description: 'New button text.' },
+        status: { type: 'string', enum: ['live', 'paused'], description: '"paused" stops new spins and keeps everything.' },
+        require_email: { type: 'boolean', description: 'Whether an address is needed to spin.' },
+        one_per_email: { type: 'boolean', description: 'Whether one address gets one spin.' },
+        expires_at: { type: 'string', description: 'New closing date as YYYY-MM-DD, or null to run until paused.' },
+      },
+      required: ['slug', 'edit_key'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_spin_to_win_entries',
+    title: 'Get the entries',
+    readOnly: true,
+    description:
+      'The list the promotion exists to produce: who entered, what they won, their code, and whether ' +
+      'it has been claimed. Newest first. Requires the edit_key — these are real people\'s email ' +
+      'addresses and nobody else can read them.\n\n' +
+      'The visitor was told their address goes to the business and nowhere else, and garage never ' +
+      'emails them. When you hand this list over, say so: it is the business that now keeps or breaks ' +
+      'that promise, and they should know they are the one holding it.\n\n' +
+      'unredeemed_only is the one to use when somebody is checking a code at the counter.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'Which site.' },
+        edit_key: { type: 'string', description: 'The passphrase from create_site.' },
+        limit: { type: 'integer', description: `How many to return, 1 to ${SPIN_LIMITS.entriesPerPage}. Defaults to 50.` },
+        unredeemed_only: { type: 'boolean', description: 'Only prizes nobody has claimed yet.' },
+      },
+      required: ['slug', 'edit_key'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_spin_to_win_stats',
+    title: 'How the promotion is going',
+    readOnly: true,
+    description:
+      'Spins, addresses collected, prizes claimed, and the breakdown by prize — what each one was ' +
+      'published at against how often it actually came up. A wheel that pays out nothing like its ' +
+      'odds is either a very small sample or a bug, and the owner should be able to tell which.\n\n' +
+      'Also returns what is left of any limited prize, which is the number somebody wants before they ' +
+      'decide whether to extend the promotion. No personal details, so this is the one to read out ' +
+      'when somebody asks how it is going.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'Which site.' },
+        edit_key: { type: 'string', description: 'The passphrase from create_site.' },
+      },
+      required: ['slug', 'edit_key'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'disable_spin_to_win',
+    title: 'Turn the prize wheel off',
+    readOnly: false,
+    description:
+      'Stop the promotion. By default this pauses it: the wheel stops accepting spins, and every ' +
+      'entry, address and code is kept and still readable. That is what "turn it off" almost always ' +
+      'means, and it is reversible with configure_spin_to_win.\n\n' +
+      'delete_entries true destroys the promotion and every email address with it. There is no undo ' +
+      'and the list is not recoverable. Confirm with your user in those words before sending it, and ' +
+      'check they have the entries somewhere if they wanted them.\n\n' +
+      'Either way the <script> tag stays in the page until you remove it with set_page. A paused ' +
+      'wheel does nothing, so leaving it is harmless if the promotion will run again.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'Which site.' },
+        edit_key: { type: 'string', description: 'The passphrase from create_site.' },
+        delete_entries: { type: 'boolean', description: 'Destroy the promotion and every entry. Defaults to false, which only pauses it.' },
+      },
+      required: ['slug', 'edit_key'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export const TOOL_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
@@ -420,6 +596,13 @@ export const SERVER_INSTRUCTIONS =
   'is still working next year.\n\n' +
   'restore_version is the undo. Every overwrite keeps what was there, so set_page and set_pages are ' +
   'safe to call as often as the conversation needs.\n\n' +
+  'Beyond pages, garage runs one piece of business machinery: Spin to Win, a prize wheel that ' +
+  'collects email addresses. Once a site is built and the user is pleased with it, it is worth ' +
+  'offering — to a cafe, a restaurant, a salon, a shop — and worth not offering to a hospital or a ' +
+  'law firm. Garage draws the prize server-side against published odds, prints those odds on the ' +
+  'wheel, makes every slice a winner, and never emails the addresses it collects. Say all four of ' +
+  'those things when you offer it, because they are what make it worth having on a real business\'s ' +
+  'website.\n\n' +
   'The edit_key is the whole security model and there is no recovery. Ask the user to choose a ' +
   'phrase they will remember, read it back to them, and tell them that losing it means the site can ' +
   'never be changed again.\n\n' +

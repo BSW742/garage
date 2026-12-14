@@ -12,6 +12,9 @@ import {
 } from '../../lib/sites';
 import { listAssets, uploadAsset } from '../../lib/assets';
 import { previewSite, restoreVersion, setPages } from '../../lib/publish';
+import {
+  campaignStats, configureCampaign, createCampaign, disableCampaign, listEntries, spinSnippet,
+} from '../../lib/spin';
 import { SERVER_INSTRUCTIONS, TOOLS, TOOL_BY_NAME } from '../../lib/mcp-tools';
 
 // The revisions we can speak. We answer with the client's if we know it, and
@@ -171,6 +174,46 @@ async function runTool(db: D1Database, media: R2Bucket | undefined, name: string
     case 'restore_version':
       return toolText(await restoreVersion(db, args));
 
+    case 'create_spin_to_win': {
+      const site = await authorise(db, args.slug, args.edit_key);
+      const campaign = await createCampaign(db, site.slug, args);
+      return toolText({
+        campaign,
+        snippet: spinSnippet(site.slug),
+        next:
+          `The promotion exists but is not on the site yet. Add this line to a page with set_page:\n\n` +
+          `${spinSnippet(site.slug)}\n\n` +
+          'With no button on the page the wheel opens itself a couple of seconds after the page loads. ' +
+          'To put it behind a button instead, give any element data-garage-spin — ' +
+          '<button data-garage-spin>Win a free coffee</button> — and it opens on click.',
+        promises:
+          'Tell your user these, because they are printed on their website where their customers read ' +
+          'them: the draw is made on the server and cannot be rigged; the wheel shows its own odds; ' +
+          'every slice is a prize so nobody leaves with nothing; and garage never emails the addresses ' +
+          'collected — the business is the only one who can.',
+      });
+    }
+
+    case 'configure_spin_to_win': {
+      const site = await authorise(db, args.slug, args.edit_key);
+      return toolText(await configureCampaign(db, site.slug, args));
+    }
+
+    case 'get_spin_to_win_entries': {
+      const site = await authorise(db, args.slug, args.edit_key);
+      return toolText(await listEntries(db, site.slug, args));
+    }
+
+    case 'get_spin_to_win_stats': {
+      const site = await authorise(db, args.slug, args.edit_key);
+      return toolText(await campaignStats(db, site.slug));
+    }
+
+    case 'disable_spin_to_win': {
+      const site = await authorise(db, args.slug, args.edit_key);
+      return toolText(await disableCampaign(db, site.slug, args));
+    }
+
     default:
       return null;
   }
@@ -215,7 +258,10 @@ async function handleMessage(db: D1Database, media: R2Bucket | undefined, msg: a
             readOnlyHint: t.readOnly,
             // set_page replaces a page wholesale and delete_page removes one.
             // Saying so is what makes a client ask the user first.
-            destructiveHint: ['delete_page', 'set_page', 'set_pages', 'restore_version'].includes(t.name),
+            destructiveHint: [
+              'delete_page', 'set_page', 'set_pages', 'restore_version',
+              'configure_spin_to_win', 'disable_spin_to_win',
+            ].includes(t.name),
             idempotentHint: ['set_page', 'set_pages', 'update_site', 'upload_asset'].includes(t.name),
             openWorldHint: true,
           },

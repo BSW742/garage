@@ -12,6 +12,7 @@ import {
 } from './sites';
 import { serveAsset } from './assets';
 import { resolvePreview } from './publish';
+import { WIDGET_JS, getCampaign, publicConfig, spin } from './spin';
 
 // Pages are edited in conversation, so a visitor refreshing after "make the
 // heading bigger" must see the new heading. no-cache still lets the ETag save
@@ -55,6 +56,11 @@ export async function serveSite(
   if (preview) {
     return servePreview(db, media, slug, preview[1], preview[2] || '/', request);
   }
+
+  // Spin to Win. Served from the site's own hostname so the widget is
+  // same-origin with the page that loads it — no CORS, no third-party
+  // request, and the draw endpoint cannot be called from anywhere else.
+  if (pathname.startsWith('/_spin/')) return serveSpin(db, slug, pathname, request);
 
   let site: Site | null;
   try {
@@ -246,4 +252,55 @@ async function servePreview(
       'Cache-Control': 'no-store',
     },
   });
+}
+
+// The three endpoints the prize wheel needs. All on the site's own hostname,
+// so the widget is same-origin with the page and the draw cannot be called
+// from somebody else's site.
+async function serveSpin(db: D1Database, slug: string, pathname: string, request: Request): Promise<Response> {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+
+  if (pathname === '/_spin/widget.js') {
+    // The widget is garage's code, not the agent's, so it is served rather
+    // than uploaded — rule 14 keeps .js out of the asset store, and this is
+    // the reason that rule can stay absolute.
+    return new Response(WIDGET_JS, {
+      headers: {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Cache-Control': 'public, max-age=300',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+
+  if (pathname === '/_spin/config') {
+    const campaign = await getCampaign(db, slug);
+    if (!campaign) return json({ error: 'No promotion here.' }, 404);
+    return json(publicConfig(campaign));
+  }
+
+  if (pathname === '/_spin/enter') {
+    if (request.method !== 'POST') return json({ error: 'POST only.' }, 405);
+
+    // Same-origin only. The draw writes a row and claims stock, so a form on
+    // a stranger's page must not be able to reach it.
+    const origin = request.headers.get('origin');
+    if (origin && origin !== siteOrigin(slug)) return json({ error: 'Wrong origin.' }, 403);
+
+    let body: Record<string, unknown> = {};
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return json({ error: 'Send JSON.' }, 400);
+    }
+
+    const result = await spin(db, slug, body);
+    return json(result, result.status);
+  }
+
+  return notFound(slug, pathname);
 }

@@ -50,6 +50,20 @@ Rebuilding a real website needs five more:
 | `preview_site` | A shareable link to the staged draft, before it goes live. |
 | `restore_version` | Undo. Every overwrite keeps what was there. |
 
+And five that run a prize wheel:
+
+| Tool | Does |
+|---|---|
+| `create_spin_to_win` | A wheel that collects an email and hands back a code. |
+| `configure_spin_to_win` | Change the prizes, the wording, or pause it. |
+| `get_spin_to_win_entries` | Who entered, what they won, whether it is claimed. |
+| `get_spin_to_win_stats` | Spins, addresses, redemption rate, odds against outcomes. |
+| `disable_spin_to_win` | Pauses by default; deletes only if asked. |
+
+The draw happens on the server against published odds, the wheel prints those
+odds, every slice is a prize, and garage never emails the addresses it
+collects. Those four are promises made in writing on somebody's website.
+
 ## Or plain JSON
 
 | Want | Call |
