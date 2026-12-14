@@ -1,87 +1,111 @@
--- garage.co.nz — the agent-first car marketplace.
+-- garage.co.nz — websites built by agents, in conversation.
 --
--- Two tables. A car for sale, and somebody asking about one. Everything an
--- agent needs to answer "which of these is the better buy" lives on the car
--- row, because a comparison that needs a second round-trip per car is a
--- comparison the agent will skip.
+-- Two tables, and the second one is the whole product. A site is a claimed
+-- name. A page is a path and a blob of HTML somebody's agent wrote. There is
+-- no template system, no component model and no build step, because the thing
+-- writing the page can already write HTML, and every abstraction we put in
+-- between is a thing it has to learn before it can help.
 
-CREATE TABLE IF NOT EXISTS cars (
-  id            TEXT PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS sites (
+  -- The slug IS the primary key, because the slug is the address and two sites
+  -- cannot share one. garage.co.nz/<slug>
+  slug          TEXT PRIMARY KEY,
 
-  -- What it is
-  make          TEXT NOT NULL,
-  model         TEXT NOT NULL,
-  variant       TEXT,
-  year          INTEGER NOT NULL,
-  plate         TEXT,
-
-  -- The two numbers every buyer compares on, named so there is no unit doubt
-  price_nzd     INTEGER NOT NULL,
-  odometer_km   INTEGER NOT NULL,
-
-  -- Specs. Lowercase single words, so an agent can filter on them without
-  -- guessing at our capitalisation: see the CHECK constraints below.
-  body          TEXT,
-  fuel          TEXT,
-  transmission  TEXT,
-  drivetrain    TEXT,
-  engine_cc     INTEGER,
-  seats         INTEGER,
-
-  -- New Zealand compliance, which is most of what a local buyer actually asks
-  wof_expiry    TEXT,
-  rego_expiry   TEXT,
-  owners        INTEGER,
-  imported      INTEGER NOT NULL DEFAULT 0,
-
-  -- The honest bits. faults is a JSON array of strings and is the field that
-  -- makes an agent's recommendation worth anything.
+  title         TEXT NOT NULL,
+  -- Shown as <meta name="description"> on any page that does not set its own.
   description   TEXT,
-  faults        TEXT NOT NULL DEFAULT '[]',
-  service_history TEXT,
 
-  location      TEXT NOT NULL,
-  region        TEXT,
+  -- SHA-256 of "<slug>:<edit_key>". We store the hash so that a copy of this
+  -- database is not a copy of everybody's keys. It also means we genuinely
+  -- cannot tell you what your key was — see the note in mcp-tools.ts.
+  edit_key_hash TEXT NOT NULL,
 
-  photos        TEXT NOT NULL DEFAULT '[]',
-
-  seller_name   TEXT,
-  seller_email  TEXT NOT NULL,
-  seller_phone  TEXT,
-
+  -- live | offline. Offline answers 404 but keeps the name and the pages.
   status        TEXT NOT NULL DEFAULT 'live',
-  -- The secret handed back once, at creation. Whoever holds it can edit or
-  -- mark the car sold. Never returned by a read.
-  manage_token  TEXT NOT NULL,
-  -- Which agent listed it, self-reported, for our own curiosity only.
-  listed_by     TEXT,
+
+  -- Self-reported, for our own curiosity: "claude", "chatgpt", "some-app/1.0".
+  built_by      TEXT,
+  -- Optional, never shown publicly. The only way we can reach an owner about
+  -- their site, and the only reason we ask.
+  contact_email TEXT,
+
+  -- An unguessable, expiring link to the draft. Deliberately not the edit_key:
+  -- a preview link gets pasted into messages and the edit_key must not.
+  preview_token      TEXT,
+  preview_expires_at TEXT,
 
   created_at    TEXT NOT NULL,
   updated_at    TEXT NOT NULL,
 
-  CHECK (status IN ('live', 'sold', 'withdrawn')),
-  CHECK (fuel IS NULL OR fuel IN ('petrol', 'diesel', 'hybrid', 'phev', 'ev', 'lpg')),
-  CHECK (transmission IS NULL OR transmission IN ('automatic', 'manual')),
-  CHECK (drivetrain IS NULL OR drivetrain IN ('fwd', 'rwd', 'awd', '4wd')),
-  CHECK (body IS NULL OR body IN ('hatchback', 'sedan', 'wagon', 'suv', 'ute', 'van', 'coupe', 'convertible', 'people-mover'))
+  CHECK (status IN ('live', 'offline'))
 );
 
--- Search is nearly always a price band, sometimes narrowed by make or region,
--- and always filtered to live.
-CREATE INDEX IF NOT EXISTS idx_cars_live_price ON cars(status, price_nzd);
-CREATE INDEX IF NOT EXISTS idx_cars_make_model ON cars(make, model);
-CREATE INDEX IF NOT EXISTS idx_cars_region ON cars(region);
-CREATE INDEX IF NOT EXISTS idx_cars_created ON cars(created_at);
+CREATE INDEX IF NOT EXISTS idx_sites_created ON sites(created_at);
 
-CREATE TABLE IF NOT EXISTS enquiries (
+CREATE TABLE IF NOT EXISTS pages (
   id          TEXT PRIMARY KEY,
-  car_id      TEXT NOT NULL REFERENCES cars(id),
-  buyer_name  TEXT,
-  buyer_email TEXT NOT NULL,
-  buyer_phone TEXT,
-  message     TEXT NOT NULL,
-  sent_by     TEXT,
-  created_at  TEXT NOT NULL
+  site_slug   TEXT NOT NULL REFERENCES sites(slug) ON DELETE CASCADE,
+
+  -- Normalised on the way in: always leading slash, never trailing, lowercase.
+  -- '/' is the site's front page.
+  path        TEXT NOT NULL,
+
+  title       TEXT NOT NULL,
+  description TEXT,
+
+  -- Exactly what the agent sent. A full document is served verbatim; a
+  -- fragment gets wrapped in a minimal shell. Nothing is rewritten.
+  html        TEXT NOT NULL,
+
+  -- An unpublished edit sitting alongside the live page. Null means nothing
+  -- pending. See src/lib/publish.ts.
+  draft_html        TEXT,
+  draft_title       TEXT,
+  draft_description TEXT,
+  draft_updated_at  TEXT,
+
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+
+  -- One page per path per site. set_page is an upsert against this.
+  UNIQUE (site_slug, path)
 );
 
-CREATE INDEX IF NOT EXISTS idx_enquiries_car ON enquiries(car_id, created_at);
+-- Serving a page is always "this site, this path", and listing a site's pages
+-- is always ordered by path, so one index covers both.
+CREATE INDEX IF NOT EXISTS idx_pages_site_path ON pages(site_slug, path);
+
+-- Files a site owns: images, stylesheets, fonts, documents. The bytes live in
+-- R2 under sites/<slug>/<name>; this is the index. `name` is the hash of the
+-- content plus its extension, so the same file stored twice is one object and
+-- a page can cache it forever.
+CREATE TABLE IF NOT EXISTS assets (
+  site_slug  TEXT NOT NULL REFERENCES sites(slug) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  filename   TEXT,
+  mime       TEXT NOT NULL,
+  bytes      INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+
+  PRIMARY KEY (site_slug, name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_assets_site ON assets(site_slug, created_at DESC);
+
+-- What a page used to be. Written on every overwrite, which is what makes
+-- set_page safe to call repeatedly and restore_version possible at all.
+CREATE TABLE IF NOT EXISTS page_versions (
+  id          TEXT PRIMARY KEY,
+  site_slug   TEXT NOT NULL,
+  path        TEXT NOT NULL,
+  version     INTEGER NOT NULL,
+
+  title       TEXT NOT NULL,
+  description TEXT,
+  html        TEXT NOT NULL,
+  saved_at    TEXT NOT NULL,
+
+  UNIQUE (site_slug, path, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_page_versions ON page_versions(site_slug, path, version DESC);

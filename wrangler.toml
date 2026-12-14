@@ -1,12 +1,37 @@
+# The Workers deployment.
+#
+# This exists because Cloudflare Pages cannot serve a wildcard custom domain,
+# and every site on garage.co.nz is now its own hostname. Workers can: a
+# wildcard route plus a proxied wildcard DNS record sends *.garage.co.nz
+# through this one worker, which reads the Host header and serves the site.
+
 name = "garage"
-compatibility_date = "2024-01-01"
-pages_build_output_dir = "./dist"
+main = "./dist/_worker.js/index.js"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "garage-db"
 database_id = "e6d7164f-47c7-4d1a-b7a9-53fc8b733133"
 
+# Assets uploaded by agents and served from each site's own hostname at
+# /_assets/<name>. Bytes are addressed by content hash, so they are immutable
+# and cached for a year.
 [[r2_buckets]]
-binding = "IMAGES"
+binding = "MEDIA"
 bucket_name = "garage-images"
+
+# The apex serves the platform; everything under it is somebody's website.
+# Universal SSL covers one level of wildcard, which is exactly what we use.
+[[routes]]
+pattern = "garage.co.nz/*"
+zone_name = "garage.co.nz"
+
+[[routes]]
+pattern = "*.garage.co.nz/*"
+zone_name = "garage.co.nz"

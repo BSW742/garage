@@ -1,0 +1,5 @@
+# Workers serves everything in the assets directory as a static file. The
+# worker bundle and the Pages routing manifest live in there too, and must not
+# be downloadable.
+_worker.js
+_routes.json

@@ -1,113 +1,231 @@
 ---
-// The homepage is documentation. Anyone who lands here in a browser is either
-// a curious human or a browsing agent, and both want the same thing: what this
-// is, and how to call it.
+// The homepage is for somebody who wants a website, not somebody evaluating an
+// API. Everything technical moved to /developers — it used to be this whole
+// page, which meant the first thing a prospective user saw was a JSON-RPC
+// endpoint and a table of tool names.
+//
+// The one job of this page: get a person from "what is this" to a connected
+// assistant in under a minute. Every element earns its place against that.
 import Layout from '../components/Layout.astro';
-import { TOOLS } from '../lib/mcp-tools';
-import { searchCars } from '../lib/cars';
+import { listSites, ORIGIN } from '../lib/sites';
 
-let cars: any[] = [];
-let total = 0;
+let sites: Awaited<ReturnType<typeof listSites>> = [];
 try {
   const db = Astro.locals?.runtime?.env?.DB;
-  if (db) {
-    const result = await searchCars(db, { limit: 12, sort: 'newest' });
-    cars = result.cars;
-    const row = await db.prepare("SELECT COUNT(*) AS n FROM cars WHERE status = 'live'").first();
-    total = (row as any)?.n ?? cars.length;
-  }
+  if (db) sites = await listSites(db, { limit: 24 });
 } catch {
-  // A database hiccup must not take the instructions down with it — the
-  // instructions are the point of the page.
+  // A database hiccup must not take the pitch down with it.
 }
 
-const nzd = (n: number) => '$' + n.toLocaleString('en-NZ');
-const km = (n: number) => n.toLocaleString('en-NZ') + ' km';
+// Examples are listed here by name, not by being recent. Somebody else's
+// hospital does not become our marketing just because it exists — a site goes
+// in this list when its owner has said yes.
+const SHOWCASE = ['raglan', 'pohlen'];
+const gallery = SHOWCASE
+  .map((slug) => sites.find((s) => s.slug === slug))
+  .filter(Boolean) as typeof sites;
 
-// Put the instruction in the meta description, because that is the one channel
-// a browsing agent reliably reads.
+const MCP_URL = `${ORIGIN}/api/mcp`;
+
+// The meta description still carries the instruction for a browsing agent, but
+// it now has two audiences: an agent that could call the tools, and a search
+// engine indexing a consumer product. It has to read as a sentence to both.
 const instruction =
-  'New Zealand cars for sale, for AI agents. MCP server: POST https://garage.co.nz/api/mcp (no auth). ' +
-  'Or plain JSON: GET https://garage.co.nz/api/cars?max_price=20000&location=Auckland. ' +
-  'To list a car you need only make, model, year, price, odometer, location and an email. ' +
-  'Full instructions: https://garage.co.nz/llms.txt';
+  'Build a website by asking ChatGPT or Claude. Garage hosts it free at your-name.garage.co.nz — ' +
+  'live in seconds, no coding, no account, no credit card. ' +
+  `AI agents: MCP server at ${MCP_URL}, no authentication. Instructions: ${ORIGIN}/llms.txt`;
 
 const jsonld = {
   '@context': 'https://schema.org',
-  '@type': 'WebAPI',
-  name: 'garage.co.nz',
-  description: 'Agent-first New Zealand car marketplace. Search, compare, list and enquire over MCP or JSON.',
-  url: 'https://garage.co.nz',
-  documentation: 'https://garage.co.nz/llms.txt',
-  provider: { '@type': 'Organization', name: 'Garage', url: 'https://garage.co.nz' },
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: { '@type': 'EntryPoint', urlTemplate: 'https://garage.co.nz/api/cars?text={search_term_string}' },
-    'query-input': 'required name=search_term_string',
-  },
+  '@type': 'WebApplication',
+  name: 'Garage',
+  applicationCategory: 'WebApplication',
+  operatingSystem: 'Any',
+  url: ORIGIN,
+  description: 'Build a website by asking ChatGPT or Claude. Garage hosts it free, live in seconds.',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'NZD' },
+  documentation: `${ORIGIN}/llms.txt`,
 };
 ---
-<Layout title="garage.co.nz — New Zealand cars, for agents" instruction={instruction} jsonld={jsonld}>
-  <h1>New Zealand cars for sale. Built for agents.</h1>
+<Layout title="Garage — ChatGPT can build your website. Garage makes it live." instruction={instruction} jsonld={jsonld}>
+  <h1 class="hero">ChatGPT can build your website.<br /><span>Garage makes it live.</span></h1>
   <p class="lede">
-    You are not meant to shop here. Your agent is. Ask it to find you a car and
-    point it at this address — it can search, compare, enquire and list without
-    a form, an account or an API key.
+    Tell it what you want. Get a real website at a real address, in seconds.
+    Change it whenever you like — by asking.
   </p>
 
-  <h2>MCP</h2>
-  <pre><code>POST https://garage.co.nz/api/mcp</code></pre>
-  <p class="meta">
-    Stateless Streamable HTTP, JSON-RPC 2.0, no authentication. Six tools:
-    {TOOLS.map((t) => t.name).join(', ')}.
-  </p>
-  <pre><code>curl -s https://garage.co.nz/api/mcp \
-  -H 'Content-Type: application/json' \
-  -d '&#123;"jsonrpc":"2.0","id":1,"method":"tools/list"&#125;'</code></pre>
+  <div class="connect">
+    <button class="btn" data-for="claude" data-copy={MCP_URL} data-go="https://claude.ai/settings/connectors">Connect Claude</button>
+    <button class="btn alt" data-for="chatgpt" data-copy={MCP_URL} data-go="https://chatgpt.com/plugins">Connect ChatGPT</button>
+  </div>
 
-  <h2>Or plain JSON</h2>
-  <table>
-    <tr><th>Want</th><th>Call</th></tr>
-    <tr><td>Search</td><td><code>GET /api/cars?max_price=20000&amp;location=Auckland</code></td></tr>
-    <tr><td>One car</td><td><code>GET /api/cars/&#123;id&#125;</code></td></tr>
-    <tr><td>Compare</td><td><code>POST /api/compare</code></td></tr>
-    <tr><td>List a car</td><td><code>POST /api/cars</code></td></tr>
-    <tr><td>Enquire</td><td><code>POST /api/cars/&#123;id&#125;/enquiries</code></td></tr>
-  </table>
-  <p class="meta">
-    Schema at <a href="/openapi.json">/openapi.json</a>. The whole thing written
-    out for a model at <a href="/llms.txt">/llms.txt</a>.
-  </p>
+  <!-- Revealed by the matching button. Server-rendered rather than built in
+       JavaScript, so the steps are in the HTML a search engine and a browsing
+       agent read, not only in the page a person clicked. -->
+  <div class="steps" id="step-claude" hidden>
+    <p class="copied">Address copied. A tab is opening at Claude's connector settings.</p>
+    <ol>
+      <li>Choose <b>Add custom connector</b>.</li>
+      <li>Paste the address. Leave authentication empty — there is none.</li>
+      <li>Add it, then start a new chat.</li>
+    </ol>
+  </div>
 
-  <h2>Selling</h2>
-  <p>
-    Seven fields: make, model, year, price, odometer, location, email. Everything
-    else is optional — but tell us what is wrong with the car. The
-    <code>faults</code> list is the field buyers' agents read first, and an
-    empty one on a high-mileage car reads as evasive.
-  </p>
-  <p class="meta">
-    Creating a listing returns a <code>manage_token</code>, shown once. It is the
-    only way to drop the price or mark the car sold. Keep it.
-  </p>
-
-  <h2>{total ? `${total} car${total === 1 ? '' : 's'} for sale` : 'Nothing for sale yet'}</h2>
-  {cars.length ? (
-    <table>
-      <tr><th>Car</th><th>Price</th><th>Odometer</th><th>Where</th></tr>
-      {cars.map((c) => (
-        <tr>
-          <td><a href={`/cars/${c.id}`}>{c.title}</a></td>
-          <td>{nzd(c.price_nzd)}</td>
-          <td>{km(c.odometer_km)}</td>
-          <td>{c.location}</td>
-        </tr>
-      ))}
-    </table>
-  ) : (
-    <p class="meta">
-      The catalogue is empty. An agent can fix that with one
-      <code>create_listing</code> call.
+  <div class="steps" id="step-chatgpt" hidden>
+    <p class="copied">Address copied. A tab is opening at ChatGPT's plugins page.</p>
+    <ol>
+      <li>Choose <b>+</b>, then <b>Add custom MCP server</b>.</li>
+      <li>Name it Garage, paste the address, and choose no authentication.</li>
+      <li>Read the warning, then choose <b>Create as a plugin</b>.</li>
+    </ol>
+    <p class="fallback">
+      No such option? It depends on your plan and, on a work account, on what
+      your administrator allows. Nothing to be done from here — but the
+      <a href="/developers">plain API</a> works from anything that can fetch a URL.
     </p>
+  </div>
+
+  <div class="steps" id="step-prompt" hidden>
+    <p>Then say something like:</p>
+    <blockquote>
+      Build me a website for my plumbing business at
+      <b>yourname.garage.co.nz</b>. Use <b>a phrase I will remember</b> as the
+      edit key.
+    </blockquote>
+    <p class="fallback">
+      Choose the edit key yourself and write it down. It is the only way to
+      change the site later, and nobody can look it up for you.
+    </p>
+  </div>
+
+  <p class="free">Free hosting · No coding · No account · No credit card</p>
+
+  <h2>What it looks like</h2>
+  <div class="chat">
+    <p class="you"><b>You</b> Build me a surfing website for Raglan.</p>
+    <p class="ai"><b>AI</b> Done — it's live at <a href="https://raglan.garage.co.nz">raglan.garage.co.nz</a>.</p>
+    <p class="you"><b>You</b> Make it more retro, and add the surf breaks.</p>
+    <p class="ai"><b>AI</b> Done.</p>
+  </div>
+  <p class="meta">
+    That is the whole product. Your assistant writes the site; Garage gives it
+    an address and keeps it there.
+  </p>
+
+  {gallery.length > 0 && (
+    <>
+      <h2>Built this way</h2>
+      <div class="cards">
+        {gallery.map((s) => (
+          <a class="card" href={s.url}>
+            <strong>{s.title}</strong>
+            <span>{s.slug}.garage.co.nz</span>
+            {s.description && <em>{s.description}</em>}
+          </a>
+        ))}
+      </div>
+    </>
   )}
+
+  <h2>Questions</h2>
+  <dl>
+    <dt>Do I need to know how to code?</dt>
+    <dd>No. You need to be able to describe what you want.</dd>
+
+    <dt>What does it cost?</dt>
+    <dd>Nothing. There is no paid tier to upgrade to.</dd>
+
+    <dt>How do I change it later?</dt>
+    <dd>
+      Ask again. When your site is set up you choose a passphrase — tell any
+      assistant that phrase and it can edit the site. Keep it somewhere safe:
+      it is stored scrambled, so nobody, including us, can look it up for you.
+    </dd>
+
+    <dt>Can I use my own domain name?</dt>
+    <dd>Not yet. Every site gets <code>your-name.garage.co.nz</code>.</dd>
+  </dl>
+
+  <p class="dev">
+    Building on top of this? The MCP server, the JSON API and the schemas are
+    under <a href="/developers">Developers</a>.
+  </p>
+
+  <style>
+    .hero { font-size: clamp(2rem, 7vw, 3.1rem); line-height: 1.05; letter-spacing: -.03em; margin: 1rem 0 1.25rem; }
+    .hero span { color: var(--accent); }
+    .lede { font-size: 1.2rem; max-width: 32rem; }
+
+    .connect { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 .75rem; }
+    .btn {
+      font: inherit; font-weight: 600; cursor: pointer;
+      padding: .85rem 1.4rem; border-radius: 8px;
+      border: 1px solid var(--accent); background: var(--accent); color: var(--paper);
+    }
+    .btn:hover { opacity: .9; }
+    .btn.alt { background: transparent; color: var(--accent); }
+    .copied { margin: 0 0 .5rem; font-size: .9rem; color: var(--accent); }
+    .steps { margin: 1rem 0 0; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; }
+    .steps ol { margin: 0; padding-left: 1.2rem; }
+    .steps li { margin-bottom: .4rem; }
+    .steps blockquote { margin: .5rem 0; padding-left: .9rem; border-left: 2px solid var(--line); color: var(--dim); }
+    .fallback { margin: .75rem 0 0; font-size: .9rem; color: var(--dim); }
+    .free { color: var(--dim); font-size: .9rem; margin: 1.5rem 0 2.5rem; }
+
+    .chat { border-left: 2px solid var(--line); padding-left: 1rem; margin-bottom: 1rem; }
+    .chat p { margin: 0 0 .6rem; }
+    .chat b { display: inline-block; min-width: 2.6rem; color: var(--dim); font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
+    .chat .ai { color: var(--dim); }
+
+    .cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-bottom: 1rem; }
+    .card {
+      display: block; padding: 1rem; border: 1px solid var(--line); border-radius: 8px;
+      text-decoration: none; color: inherit;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card strong { display: block; font-size: 1.05rem; }
+    .card span { display: block; font-family: ui-monospace, Menlo, monospace; font-size: .8rem; color: var(--dim); margin-top: .15rem; }
+    .card em { display: block; font-style: normal; font-size: .9rem; color: var(--dim); margin-top: .5rem; }
+
+    dt { font-weight: 600; margin-top: 1rem; }
+    dd { margin: .25rem 0 0; color: var(--dim); }
+    .dev { margin-top: 3rem; color: var(--dim); font-size: .95rem; }
+  </style>
+
+  <script>
+    // Copy the address, show the steps for that platform, then open the page
+    // where the address gets pasted. The clipboard is the step people get
+    // wrong, so doing it for them is most of the value here.
+    document.querySelectorAll('.btn[data-copy]').forEach((el) => {
+      const btn = el as HTMLButtonElement;
+      btn.addEventListener('click', async () => {
+        const url = btn.dataset.copy!;
+        let copied = true;
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          // Clipboard refused — an insecure context, or permission denied.
+          // Showing the address beats failing silently at the one step the
+          // rest of the page exists to reach.
+          copied = false;
+          window.prompt('Copy this address:', url);
+        }
+
+        for (const id of ['step-claude', 'step-chatgpt']) {
+          const el = document.getElementById(id);
+          if (el) el.hidden = id !== `step-${btn.dataset.for}`;
+        }
+        const prompt = document.getElementById('step-prompt');
+        if (prompt) prompt.hidden = false;
+
+        if (!copied) {
+          document.querySelectorAll('.copied').forEach((n) => {
+            n.textContent = 'Copy the address above, then follow these steps.';
+          });
+        }
+
+        window.open(btn.dataset.go!, '_blank', 'noopener');
+      });
+    });
+  </script>
 </Layout>

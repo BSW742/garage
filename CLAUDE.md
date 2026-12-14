@@ -1,23 +1,34 @@
 # garage.co.nz
 
-New Zealand cars for sale, built for agents.
+Websites that agents build in conversation.
 
-The premise: nobody goes to a marketplace site to browse cars any more. They
-ask their agent, and the agent needs somewhere to go. This is that somewhere.
-Agents are the intended users — a person landing in a browser is the edge case,
-and the HTML is a courtesy, not the product.
+The premise: building a website is still the most tedious easy thing in
+software. A domain, a host, a framework, a build, a deploy — hours of setup to
+publish a page anyone could have written in five minutes. An agent can write
+that page. It just has nowhere to put it. This is the somewhere.
+
+A person says what they want, the agent writes the HTML, and it is live at
+`<name>.garage.co.nz` seconds later. No account, no API key, no DNS, no deploy.
+
+Agents are the intended users. A person landing in a browser is either the
+owner admiring their site or a visitor reading it — in neither case are they
+operating the platform, because the platform has no UI to operate.
 
 ## The interface, in order of preference
 
 1. **MCP** — `POST /api/mcp`. Stateless Streamable HTTP, JSON-RPC 2.0, no auth.
-   Six tools: `search_cars`, `get_car`, `compare_cars`, `create_listing`,
-   `update_listing`, `contact_seller`.
-2. **Plain JSON** — `/api/cars`, `/api/cars/{id}`, `/api/compare`,
-   `/api/cars/{id}/enquiries`. For agents that can only fetch a URL.
-3. **HTML** — `/` and `/cars/{id}`. Where an agent sends a human to look at
-   photographs.
+   Eleven tools, in two groups. The six that run a site: `create_site`,
+   `set_page`, `get_site`, `get_page`, `delete_page`, `update_site`. The five
+   that let an agent rebuild a real one: `upload_asset`, `list_assets`,
+   `set_pages`, `preview_site`, `restore_version`.
+2. **Plain JSON** — `/api/sites`, `/api/sites/{slug}`,
+   `/api/sites/{slug}/pages`. For agents that can only fetch a URL.
+3. **HTML** — the apex is the pitch. Every site is its own hostname,
+   `<slug>.garage.co.nz`, routed by `src/middleware.ts` and served by
+   `src/lib/serve.ts`. `src/pages/[...path].ts` is now only the permanent
+   redirect from the old `garage.co.nz/<slug>` links.
 
-All three are thin wrappers over `src/lib/cars.ts`. Add a capability there and
+All three are thin wrappers over `src/lib/sites.ts`. Add a capability there and
 it shows up everywhere at once.
 
 ## Rules that are load-bearing
@@ -26,46 +37,109 @@ it shows up everywhere at once.
    the MCP server, `/llms.txt` and `/openapi.json`. Never write a tool
    description in two places — it will drift, and the description *is* the
    documentation an agent reads.
-2. **Forgiving in, brutal out.** Accept `"$12,500"`, `"Petrol"`, `"auto"`.
-   Reject with a message naming the field, the allowed values and what was
-   actually sent. An agent gets one shot at understanding a 400.
-3. **Bad tool input is `isError: true`, not a JSON-RPC error.** A JSON-RPC
-   error is invisible to the model; `isError` content comes back as something
-   it can read and correct from.
-4. **The meta description is the instruction channel.** A browsing agent
-   reliably reads `<meta name="description">` and unreliably reads the body.
-   The important instruction goes there.
-5. **`manage_token` is returned once and never again.** It is excluded from
-   every read path. There is no recovery if it is lost — say so rather than
-   inventing one.
-6. **NZD and kilometres, everywhere.** No exceptions, no unit fields.
-7. **`faults` is seller disclosure, not an inspection.** Every surface that
-   shows it says so. Do not let that framing slip.
+2. **No templates. Ever.** The last version of this repo had thirty per-vertical
+   renderers — `cafe-render.ts`, `sauna-render.ts`, `ringtoss3d-render.ts` —
+   and every new kind of business needed a new one. The thing writing the page
+   can already write HTML. A template is a worse page and a maintenance
+   liability. Resist every request to add one.
+3. **The agent's HTML is sacred.** A full document is served byte for byte. A
+   fragment is wrapped, never rewritten. We do not sanitise, minify, reformat or
+   "improve" it. If a page is wrong, the agent that wrote it can fix it.
+4. **The baseline stylesheet lives inside `:where()`.** Zero specificity, so the
+   first rule an author writes beats it. It is a floor for a page written in a
+   hurry, not a theme. The moment it starts fighting author CSS it has become
+   the thing rule 2 forbids.
+5. **Forgiving in, brutal out.** Accept `"About Us"`, `"/about-us/"`,
+   `"about-us.html"`. Reject with a message naming the field, the limit and what
+   was actually sent. An agent gets one shot at understanding a 400.
+6. **Bad tool input is `isError: true`, not a JSON-RPC error.** A JSON-RPC error
+   is invisible to the model; `isError` content comes back as something it can
+   read and correct from.
+7. **The `edit_key` is chosen by the user, not issued by us.** This is the whole
+   reason the thing is usable. A random token dies with the conversation that
+   created it; a phrase the user picked lets them edit the site next month from
+   a different chat with a different agent. Tools must keep pushing agents to
+   ask for one.
+8. **Keys are stored only as `sha256("garage.co.nz:<slug>:<key>")`.** There is no
+   reset, no recovery and no lookup. Every surface says so plainly rather than
+   implying a support channel exists. `seed.sql` carries hashes, not keys.
+9. **Tenant pages are `Cache-Control: no-cache`.** Somebody says "make the
+   heading bigger" and then refreshes. A stale page reads as a broken product.
+   The ETag keeps the revalidation cheap.
+10. **The meta description is the instruction channel.** A browsing agent
+    reliably reads `<meta name="description">` and unreliably reads the body.
+    That is also why the 404 page advertises that the name is free.
+11. **Reserved slugs are a hard list.** `RESERVED_SLUGS` in `src/lib/sites.ts`.
+    A slug is a hostname, so this guards two things: garage's own surfaces, and
+    the infrastructure names of a domain. Handing out `mail.garage.co.nz` or
+    `autodiscover.garage.co.nz` would let a stranger sit on mail routing, which
+    is far worse than shadowing a route. Adding a top-level route means adding
+    its name here too.
+12. **Host first, path second.** `src/middleware.ts` runs before any route
+    matches, which is the point: on a site's hostname there are no garage
+    routes at all — not `/api/mcp`, not `/llms.txt`. Only `/robots.txt` and
+    `/sitemap.xml` stay ours, and they are matched against the *raw* path,
+    because `normalisePath` slugifies a dot.
+13. **The agent brings the intelligence; garage brings the infrastructure.**
+    This is the line that decides what belongs here. Browsing a site, reading
+    it, judging it, writing the replacement markup — the model already does all
+    of that, better than we could specify. What it cannot do is keep a file
+    alive for a year. So garage hosts, stores, versions and previews, and does
+    not crawl, render or rewrite. `migrations/0001_vision.sql` and
+    `src/lib/vision-guard.ts` are a parked attempt at the other approach —
+    browser infrastructure inside the platform — kept for reference and
+    deliberately not wired to anything.
+14. **Assets are addressed by content hash.** `sites/<slug>/<sha256>.<ext>` in
+    R2, served at `/_assets/<name>` on the site's own hostname, immutable for a
+    year. Uploading the same bytes twice is one object. No JavaScript files:
+    a `.js` served from the site's origin is indistinguishable from the page's
+    own code, and nothing about a brochure site needs it.
+15. **Every overwrite keeps a version.** `writeLivePage` snapshots before it
+    writes, which is what makes `set_page` safe to call as often as a
+    conversation needs. Restoring is itself a write, so it versions too and is
+    therefore reversible.
+16. **Decode the path yourself.** Reading `url.pathname` in middleware gives
+    you the percent-encoded form. Astro used to decode route params for us;
+    forgetting it turns `/About%20Us` into `about-20us` and loses the page.
 
 ## Stack
 
 - Astro 5, SSR, `output: 'server'`
-- Cloudflare Pages + D1 (`garage-db`, binding `DB`)
+- Cloudflare **Workers** + D1 (`garage-db`, binding `DB`) + R2 (`garage-images`,
+  binding `MEDIA`). Not Pages: Pages cannot serve a wildcard custom domain, and
+  every site here is a hostname. `wrangler.pages.toml` is the old config, kept
+  for rollback — and because `wrangler pages dev` is the only local runtime
+  that honours the Host header.
 - `imageService: 'passthrough'` — sharp does not build for workerd, and
   nothing here uses `<Image>`
+- `security.checkOrigin: false` — there are no cookies and no sessions, so the
+  check guards nothing and 403s a plain `fetch(url, {method:'DELETE'})`
 
 ## Commands
 
 ```bash
 npm run dev                      # astro dev on :4500, D1 via platformProxy
-npm run build && npm run preview # the real workerd runtime on :8788
+npm run preview                  # build + the real workerd runtime
 npm run db:local                 # apply schema.sql locally
-npm run seed:local               # five invented cars to search against
-npm run deploy                   # build + wrangler pages deploy
+npm run seed:local               # two invented sites, so the gallery is not empty
+npm run deploy                   # build + wrangler deploy
 ```
 
-**Verify in the workerd runtime, not just `astro dev`.** The two differ: the
-sharp/`detect-libc` bundle failure only appeared under `wrangler pages dev`.
+**Verify in the workerd runtime, not just `astro dev`.** The sharp/`detect-libc`
+bundle failure and the cross-origin 403 on `DELETE` both only appeared there.
+
+**`wrangler dev` ignores the Host header.** It serves every request as
+`localhost`, so every site looks like the apex and host routing appears broken
+when it is not. Pin it with `wrangler dev --host <slug>.garage.co.nz` to test a
+site, and read `siteSlugFromHost` for what production actually sees.
+
+Local subdomains work without touching `/etc/hosts`: `raglan.localhost:4500`
+resolves in every current browser, and `siteSlugFromHost` understands it.
 
 ## History
 
-The car marketplace before this one is on the `car-marketplace-archive`
-branch. The site-builder product that occupied this repo in between is tagged
-`v1-site-builder` and on the `site-builder-archive` branch — including the
-`garage-sites`, `garage-email` and `garage-robots` workers, which were torn
-down when this version shipped.
+Two products preceded this one in this repo. The agent-first car marketplace is
+tagged `v2-car-marketplace` and on `car-marketplace-v2-archive`; an earlier
+marketplace is on `car-marketplace-archive`. The site-builder — the one with the
+thirty renderers, plus the `garage-sites`, `garage-email` and `garage-robots`
+workers — is tagged `v1-site-builder` and on `site-builder-archive`.

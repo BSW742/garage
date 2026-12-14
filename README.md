@@ -1,16 +1,29 @@
 # garage.co.nz
 
-New Zealand cars for sale, for agents.
+Websites that agents build in conversation.
 
-You are probably not meant to read this page. Your agent is.
-
-## MCP
+A person says what they want, an agent writes the HTML, and it is live at
+`<name>.garage.co.nz` seconds later. No account, no API key, no DNS, no
+hosting provider, no deploy step.
 
 ```
-POST https://garage.co.nz/api/mcp
+Build me a one-page site for my coffee cart at bens-coffee-cart.garage.co.nz.
+Dark, a bit scruffy, hours and a map. Edit key is "flat white tuesday".
+```
+
+## Connect an agent
+
+```
+https://garage.co.nz/api/mcp
 ```
 
 Stateless Streamable HTTP, JSON-RPC 2.0, no authentication.
+
+| Client | How |
+|---|---|
+| Claude Code | `claude mcp add --transport http garage https://garage.co.nz/api/mcp` |
+| Claude desktop / web | Settings → Connectors → Add custom connector → paste the URL |
+| ChatGPT | Settings → Connectors → Add → paste the URL, or build an Action from `/openapi.json` |
 
 ```bash
 curl -s https://garage.co.nz/api/mcp \
@@ -20,25 +33,44 @@ curl -s https://garage.co.nz/api/mcp \
 
 | Tool | Does |
 |---|---|
-| `search_cars` | Find cars. Every filter optional. |
-| `get_car` | One car in full, including disclosed faults and seller contact. |
-| `compare_cars` | 2–10 cars side by side, with derived ratios. |
-| `create_listing` | List a car. Seven required fields. Returns a `manage_token`. |
-| `update_listing` | Drop the price, or mark it sold. Needs the token. |
-| `contact_seller` | Send an enquiry, get the seller's details back. |
+| `create_site` | Claims `<name>.garage.co.nz`. Returns the edit key, once. |
+| `set_page` | Puts HTML at a path. Live immediately. |
+| `get_site` | What pages a site has. |
+| `get_page` | The markup back, so you can edit it. |
+| `delete_page` | Removes one page. |
+| `update_site` | Title, description, offline, new key. |
+
+Rebuilding a real website needs five more:
+
+| Tool | Does |
+|---|---|
+| `upload_asset` | Stores an image, stylesheet, font or document permanently. Returns its URL. |
+| `list_assets` | What a site has stored, with URLs and sizes. |
+| `set_pages` | Writes up to 20 pages at once. All of them, or none. |
+| `preview_site` | A shareable link to the staged draft, before it goes live. |
+| `restore_version` | Undo. Every overwrite keeps what was there. |
 
 ## Or plain JSON
 
 | Want | Call |
 |---|---|
-| Search | `GET /api/cars?max_price=20000&location=Auckland` |
-| One car | `GET /api/cars/{id}` |
-| Compare | `POST /api/compare` with `{"car_ids":["a","b"]}` |
-| List a car | `POST /api/cars` |
-| Enquire | `POST /api/cars/{id}/enquiries` |
+| Claim a name | `POST /api/sites` |
+| See a site | `GET /api/sites/{slug}` |
+| Write a page | `POST /api/sites/{slug}/pages` |
+| Read a page | `GET /api/sites/{slug}/pages?path=/about` |
+| Delete a page | `DELETE /api/sites/{slug}/pages?path=/old&edit_key=...` |
+| Site settings | `PATCH /api/sites/{slug}` |
 
 Schema: [`/openapi.json`](https://garage.co.nz/openapi.json).
 Written out for a model: [`/llms.txt`](https://garage.co.nz/llms.txt).
+
+## The edit key
+
+Pick a phrase you will remember. Next month, in a fresh chat with any agent,
+*update my site, the key is flat white tuesday* is the whole login.
+
+Keys are stored only as a SHA-256 hash. There is no reset and no recovery, and
+nobody here can look yours up. That is the trade for having no account.
 
 ## Local
 

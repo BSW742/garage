@@ -1,16 +1,18 @@
 // The MCP endpoint. Streamable HTTP: one URL, JSON-RPC 2.0 over POST.
 //
-// Deliberately stateless. Every call carries everything it needs, so there is
-// no session to resume, nothing to expire, and the endpoint survives being
-// served from whichever Cloudflare edge the agent happened to land on. That
-// also means we never open an SSE stream, so GET answers 405 as the spec
-// requires rather than hanging.
+// Deliberately stateless. Every call carries everything it needs — including
+// the edit_key — so there is no session to resume, nothing to expire, and the
+// endpoint survives being served from whichever Cloudflare edge the agent
+// happened to land on. That also means we never open an SSE stream, so GET
+// answers 405 as the spec requires rather than hanging.
 
 import type { APIRoute } from 'astro';
 import {
-  InputError, compareCars, contactSeller, createListing, getCar, searchCars, updateListing,
-} from '../../lib/cars';
-import { TOOLS, TOOL_BY_NAME } from '../../lib/mcp-tools';
+  InputError, createSite, deletePage, getPage, getSite, setPage, updateSite, authorise,
+} from '../../lib/sites';
+import { listAssets, uploadAsset } from '../../lib/assets';
+import { previewSite, restoreVersion, setPages } from '../../lib/publish';
+import { SERVER_INSTRUCTIONS, TOOLS, TOOL_BY_NAME } from '../../lib/mcp-tools';
 
 // The revisions we can speak. We answer with the client's if we know it, and
 // with our newest if we do not — which is what the spec asks for.
@@ -20,7 +22,7 @@ const NEWEST = SUPPORTED[0];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Mcp-Session-Id, MCP-Protocol-Version, Accept',
+  'Access-Control-Allow-Headers': 'Content-Type, Mcp-Session-Id, MCP-Protocol-Version, Accept, Authorization',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -51,48 +53,130 @@ function toolText(payload: unknown, isError = false) {
   };
 }
 
-async function runTool(db: any, name: string, args: Record<string, unknown>) {
+async function runTool(db: D1Database, media: R2Bucket | undefined, name: string, args: Record<string, unknown>) {
   switch (name) {
-    case 'search_cars':
-      return toolText(await searchCars(db, args));
-
-    case 'get_car': {
-      const car = await getCar(db, args.id);
-      if (!car) {
-        return toolText(
-          { error: `No car with id ${String(args.id)}.`, hint: 'Ids come from search_cars. They are 10 characters.' },
-          true,
-        );
-      }
-      return toolText(car);
-    }
-
-    case 'compare_cars':
-      return toolText(await compareCars(db, args.car_ids));
-
-    case 'create_listing': {
-      const { car, manage_token } = await createListing(db, args);
+    case 'create_site': {
+      const { site, edit_key, generated } = await createSite(db, args);
       return toolText({
-        car,
-        manage_token,
-        manage_token_warning:
-          'Shown once and never again. Give it to the seller verbatim and tell them to keep it — ' +
-          'without it the price cannot be changed and the car cannot be marked sold.',
+        site,
+        url: site.url,
+        edit_key,
+        edit_key_warning: generated
+          ? 'We generated this key because none was sent. It is shown once and never again, and it is ' +
+            'stored only as a hash so nobody — including us — can look it up. Read it to your user ' +
+            'verbatim now and tell them to save it. Better: call update_site with new_edit_key to ' +
+            'swap it for a phrase they will actually remember.'
+          : 'Your user chose this key. It is stored only as a hash, so there is no reset and no ' +
+            'recovery. Confirm it back to them and tell them it is the only way to change the site.',
+        next: `The address is live but empty. Call set_page with slug "${site.slug}", path "/" and the HTML of a real front page, then give your user ${site.url}.`,
       });
     }
 
-    case 'update_listing':
-      return toolText({ car: await updateListing(db, args), updated: true });
+    case 'set_page': {
+      const out = await setPage(db, args);
+      return toolText({
+        ...out,
+        next: out.live
+          ? `Live now at ${out.url}. Give your user the link and ask what they want changed.`
+          : `Saved, but the site status is "offline" so ${out.url} answers 404. Call update_site with status "live" to show it.`,
+      });
+    }
 
-    case 'contact_seller':
-      return toolText(await contactSeller(db, args));
+    case 'get_site': {
+      const found = await getSite(db, args);
+      if (!found) {
+        return toolText(
+          {
+            error: `No site at ${String(args.slug)}.garage.co.nz.`,
+            hint: 'Which also means the name is free. Call create_site to claim it, or check the spelling if the user is sure it exists.',
+          },
+          true,
+        );
+      }
+      return toolText(found);
+    }
+
+    case 'get_page': {
+      const page = await getPage(db, args);
+      if (!page) {
+        const site = await getSite(db, args);
+        return toolText(
+          {
+            error: `No page at that path on ${String(args.slug)}.garage.co.nz.`,
+            hint: site
+              ? `The site exists. Its pages are: ${site.pages.map((p) => p.path).join(', ') || 'none yet'}.`
+              : 'That site does not exist either. create_site claims the name.',
+          },
+          true,
+        );
+      }
+      return toolText(page);
+    }
+
+    case 'delete_page':
+      return toolText(await deletePage(db, args));
+
+    case 'update_site': {
+      const out = await updateSite(db, args);
+      return toolText({
+        ...out,
+        ...(args.new_edit_key
+          ? {
+              edit_key: String(args.new_edit_key),
+              edit_key_warning: 'The old key no longer works. This one is stored as a hash and cannot be recovered — read it back to your user.',
+            }
+          : {}),
+      });
+    }
+
+    case 'upload_asset': {
+      if (!media) {
+        return toolText({ error: 'Asset storage is not configured on this deployment.' }, true);
+      }
+      const site = await authorise(db, args.slug, args.edit_key);
+      const { asset, deduplicated } = await uploadAsset(db, media, site.slug, args);
+      return toolText({
+        asset,
+        deduplicated,
+        reference: `Use <img src="/_assets/${asset.name}"> in your markup, or the absolute ${asset.url}.`,
+        ...(deduplicated
+          ? { note: 'These exact bytes were already stored, so nothing was uploaded and the existing URL is returned.' }
+          : {}),
+      });
+    }
+
+    case 'list_assets': {
+      const found = await getSite(db, args);
+      if (!found) {
+        return toolText(
+          { error: `No site at ${String(args.slug)}.garage.co.nz.`, hint: 'create_site claims the name.' },
+          true,
+        );
+      }
+      const assets = await listAssets(db, found.site.slug);
+      return toolText({
+        slug: found.site.slug,
+        count: assets.length,
+        total_bytes: assets.reduce((n, a) => n + a.bytes, 0),
+        assets,
+      });
+    }
+
+    case 'set_pages':
+      return toolText(await setPages(db, args));
+
+    case 'preview_site':
+      return toolText(await previewSite(db, args));
+
+    case 'restore_version':
+      return toolText(await restoreVersion(db, args));
 
     default:
       return null;
   }
 }
 
-async function handleMessage(db: any, msg: any): Promise<object | null> {
+async function handleMessage(db: D1Database, media: R2Bucket | undefined, msg: any): Promise<object | null> {
   if (msg === null || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return rpcError(msg?.id ?? null, INVALID_REQUEST, 'Not a JSON-RPC 2.0 request. Expected {"jsonrpc":"2.0","id":1,"method":"...","params":{}}.');
   }
@@ -107,15 +191,8 @@ async function handleMessage(db: any, msg: any): Promise<object | null> {
       return rpcResult(id, {
         protocolVersion: SUPPORTED.includes(asked) ? asked : NEWEST,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'garage.co.nz', title: 'Garage — New Zealand cars', version: '2.0.0' },
-        instructions:
-          'Garage is a New Zealand car marketplace built to be used by agents rather than by people ' +
-          'clicking through a website. Buyers: search_cars to find candidates, get_car for the full ' +
-          'record including disclosed faults, compare_cars when weighing options, contact_seller to ' +
-          'enquire. Sellers: create_listing needs only make, model, year, price, odometer, location ' +
-          'and an email, and returns a manage_token the seller must keep. All prices are NZD and all ' +
-          'distances are kilometres. Every field is seller-declared: report the faults list as the ' +
-          'seller\'s own disclosure, and never present it as an inspection.',
+        serverInfo: { name: 'garage.co.nz', title: 'Garage — websites agents build', version: '3.0.0' },
+        instructions: SERVER_INSTRUCTIONS,
       });
     }
 
@@ -136,8 +213,10 @@ async function handleMessage(db: any, msg: any): Promise<object | null> {
           annotations: {
             title: t.title,
             readOnlyHint: t.readOnly,
-            destructiveHint: false,
-            idempotentHint: t.name === 'update_listing',
+            // set_page replaces a page wholesale and delete_page removes one.
+            // Saying so is what makes a client ask the user first.
+            destructiveHint: ['delete_page', 'set_page', 'set_pages', 'restore_version'].includes(t.name),
+            idempotentHint: ['set_page', 'set_pages', 'update_site', 'upload_asset'].includes(t.name),
             openWorldHint: true,
           },
         })),
@@ -151,7 +230,7 @@ async function handleMessage(db: any, msg: any): Promise<object | null> {
       }
       const args = (params?.arguments ?? {}) as Record<string, unknown>;
       try {
-        const out = await runTool(db, tool.name, args);
+        const out = await runTool(db, media, tool.name, args);
         return rpcResult(id, out);
       } catch (err) {
         // Bad input comes back as readable content so the model can fix it and
@@ -178,13 +257,16 @@ export const GET: APIRoute = () =>
     JSON.stringify({
       error: 'This MCP endpoint is POST only.',
       transport: 'streamable-http, stateless',
-      hint: 'POST a JSON-RPC 2.0 message here. Start with {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"you","version":"1"}}}. Plain JSON over HTTP is at /api/cars if you would rather not speak MCP.',
+      what_this_is: 'garage.co.nz hosts websites that agents build in conversation. Six tools: create_site, set_page, get_site, get_page, delete_page, update_site.',
+      hint: 'POST a JSON-RPC 2.0 message here. Start with {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"you","version":"1"}}}. Plain JSON over HTTP is at /api/sites if you would rather not speak MCP.',
     }, null, 2),
     { status: 405, headers: { ...JSON_HEADERS, Allow: 'POST, OPTIONS' } },
   );
 
 export const POST: APIRoute = async ({ request, locals }) => {
-  const db = (locals as any)?.runtime?.env?.DB;
+  const env = (locals as any)?.runtime?.env;
+  const db = env?.DB as D1Database | undefined;
+  const media = env?.MEDIA as R2Bucket | undefined;
   if (!db) {
     return new Response(JSON.stringify(rpcError(null, INTERNAL_ERROR, 'Database unavailable.')), {
       status: 503, headers: JSON_HEADERS,
@@ -204,13 +286,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // A batch is an array. Notifications drop out of the response, and a batch
     // of nothing but notifications gets 202 with no body.
     if (Array.isArray(body)) {
-      const out = (await Promise.all(body.map((m) => handleMessage(db, m)))).filter(Boolean);
+      const out = (await Promise.all(body.map((m) => handleMessage(db, media, m)))).filter(Boolean);
       return out.length
         ? new Response(JSON.stringify(out), { status: 200, headers: JSON_HEADERS })
         : new Response(null, { status: 202, headers: CORS });
     }
 
-    const out = await handleMessage(db, body);
+    const out = await handleMessage(db, media, body);
     return out
       ? new Response(JSON.stringify(out), { status: 200, headers: JSON_HEADERS })
       : new Response(null, { status: 202, headers: CORS });

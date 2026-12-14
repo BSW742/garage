@@ -2,11 +2,11 @@
 // but an agent that can only fetch a URL — which is most of them, most of the
 // time — gets the same capabilities here.
 
-import { InputError } from './cars';
+import { InputError } from './sites';
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
@@ -15,9 +15,9 @@ export function json(payload: unknown, status = 200, extra: Record<string, strin
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      // Short, because a price drop should show up quickly, but long enough
-      // that a popular listing is not re-queried on every agent turn.
-      'Cache-Control': status === 200 ? 'public, max-age=30' : 'no-store',
+      // Sites are edited in conversation, so a read immediately after a write
+      // has to show the write. Nothing here is expensive enough to cache.
+      'Cache-Control': 'no-store',
       ...CORS,
       ...extra,
     },
