@@ -10,7 +10,8 @@
     "db:local": "wrangler d1 execute garage-db --local --file=./schema.sql",
     "db:remote": "wrangler d1 execute garage-db --remote --file=./schema.sql",
     "seed:local": "wrangler d1 execute garage-db --local --file=./seed.sql",
-    "deploy": "astro build && wrangler deploy"
+    "deploy": "astro build && wrangler deploy",
+    "test:hero": "node test/hero.test.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.13",

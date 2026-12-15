@@ -383,23 +383,33 @@ const jsonld = {
 
           reply.hidden = true;
           replyText.textContent = '';
-          door.classList.remove('open');
           typed.textContent = '';
-          // Shorter on the very first pass. The door being shut while somebody
-          // types is the story — but it is also a black rectangle above the
-          // fold, and three seconds of that is the wrong first impression.
-          await wait(first ? 150 : 500);
+
+          // On the first pass the door is shut, because nothing has been built
+          // yet and watching it open is the whole point. On every pass after
+          // that it stays open on the previous site while the next request is
+          // typed — otherwise the hero is a black rectangle for three seconds
+          // of every seven, which is how it reads as broken even when it works.
+          if (first) door.classList.remove('open');
+
+          await wait(first ? 150 : 400);
 
           for (let c = 0; c < d.ask.length; c += 1) {
             typed.textContent = d.ask.slice(0, c + 1);
             await wait(first ? 12 : (d.ask[c] === ' ' ? 18 : 26));
           }
 
-          await wait(first ? 300 : 600);
-          host.textContent = d.slug + '.garage.co.nz';
-          reply.hidden = false;
+          await wait(first ? 300 : 500);
+          say(d);
 
-          await wait(400);
+          if (!first) {
+            // Roll it down over the old site, swap behind it, roll it up.
+            door.classList.remove('open');
+            await wait(820);
+          } else {
+            await wait(350);
+          }
+
           shot.src = d.shot;
           shot.alt = 'The ' + d.name + ' website';
           door.classList.add('open');
