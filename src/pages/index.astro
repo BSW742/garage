@@ -255,6 +255,10 @@ const jsonld = {
     .chat p:last-child { margin-bottom: 0; }
     .chat b { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); min-width: 1.9rem; flex-shrink: 0; }
     .chat .ai span { color: var(--dim); }
+    /* Belt and braces on the most-looked-at element on the site: a reply with
+       nothing in it cannot be on screen, whatever the hidden attribute says.
+       Keeps a half-painted frame from reading as "AI" followed by silence. */
+    .chat .ai:has(span:empty) { display: none; }
     .chat strong { color: var(--acc); font-weight: 700; }
     .caret { display: inline-block; width: 2px; height: 1em; background: var(--acc); vertical-align: -.15em; animation: blink 1s steps(1) infinite; flex-shrink: 0; }
     @keyframes blink { 50% { opacity: 0; } }
