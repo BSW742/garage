@@ -1,0 +1,247 @@
+---
+// The hero: a conversation on the left, a website being built on the right.
+//
+// The version this replaces was a chat bubble sitting on top of a screenshot,
+// which demonstrated nothing — the picture was already finished before anyone
+// started typing. What sells this product is watching a page *change* in
+// response to a sentence, so the right-hand side is real DOM that really
+// mutates: an empty browser fills in, goes dark, gains a row of services, and
+// finally gets its Christmas hours. The last beat is the argument the whole
+// page is making — a site that is still right next month.
+//
+// Everything here is cosmetic. If the script fails the page still reads, and
+// the markup below is the finished state, so a reader with JavaScript off sees
+// a completed plumber's site rather than an empty frame.
+---
+<div class="demo">
+  <!-- Left: the conversation -->
+  <div class="talk" id="talk">
+    <div class="line you" data-line="0">
+      <b>You</b><span class="t"></span>
+    </div>
+    <div class="line ai" data-line="0"><b>Garage</b><span>Live at <strong>flowfix-plumbing.garage.co.nz</strong></span></div>
+
+    <div class="line you" data-line="1"><b>You</b><span class="t"></span></div>
+    <div class="line ai" data-line="1"><b>Garage</b><span>Done.</span></div>
+
+    <div class="line you" data-line="2"><b>You</b><span class="t"></span></div>
+    <div class="line ai" data-line="2"><b>Garage</b><span>Done.</span></div>
+
+    <div class="line you" data-line="3"><b>You</b><span class="t"></span></div>
+    <div class="line ai" data-line="3"><b>Garage</b><span>Done.</span></div>
+  </div>
+
+  <!-- Right: the website, actually changing -->
+  <div class="browser">
+    <div class="chrome">
+      <i></i><i></i><i></i>
+      <span class="url" id="url">flowfix-plumbing.garage.co.nz</span>
+    </div>
+    <div class="view" id="view">
+      <div class="callbar" data-at="1">Blocked drain? <b>07 800 0000</b> · 24/7</div>
+      <h3 data-at="0">Hamilton plumbers who <em>actually turn up.</em></h3>
+      <p class="sub" data-at="0">Emergency callouts day and night. Fixed quotes before we start.</p>
+      <a class="cta" data-at="0">Call 07 800 0000</a>
+      <div class="svc" data-at="2">
+        <div><b>Emergency</b><span>Burst pipes, blocked drains. Any hour.</span></div>
+        <div><b>Bathrooms</b><span>Full fit-outs, one trade to deal with.</span></div>
+        <div><b>Gas fitting</b><span>Certified installs and compliance.</span></div>
+      </div>
+      <div class="hrs" data-at="3"><b>Christmas hours</b><span>Closed 25 Dec – 2 Jan. Emergencies still answered.</span></div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .demo { display: grid; gap: 1.1rem; }
+  @media (min-width: 52rem) {
+    .demo { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  }
+
+  /* ---- left ---- */
+  .talk {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 1.4rem 1.5rem; display: flex; flex-direction: column; gap: .7rem;
+    min-height: 22rem;
+  }
+  .line { display: flex; gap: .8rem; align-items: baseline; font-size: 1rem; }
+  .line[hidden] { display: none; }
+  .line b {
+    font-size: .64rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--dim); min-width: 3.1rem; flex-shrink: 0;
+  }
+  .line.ai span { color: var(--dim); }
+  .line.ai strong { color: var(--acc); font-weight: 700; overflow-wrap: anywhere; }
+  .line .t::after {
+    content: ''; display: inline-block; width: 2px; height: 1em;
+    background: var(--acc); vertical-align: -.15em; margin-left: 1px;
+    animation: blink 1s steps(1) infinite;
+  }
+  .line .t.done::after { display: none; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---- right ---- */
+  .browser {
+    border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+    background: #fff; box-shadow: 0 1px 3px rgba(20,18,16,.06);
+    display: flex; flex-direction: column;
+  }
+  .chrome {
+    display: flex; align-items: center; gap: .35rem;
+    padding: .55rem .8rem; background: #ececea; border-bottom: 1px solid #ddd;
+  }
+  .chrome i { width: 9px; height: 9px; border-radius: 50%; background: #c9c7c4; }
+  .chrome .url {
+    margin-left: .5rem; font: 11px/1 ui-monospace, Menlo, monospace;
+    color: #6b6865; background: #fff; border-radius: 5px;
+    padding: .33rem .6rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* The page being built. Its own little world, so none of the marketing
+     site's variables leak in and the "make it darker" beat is a real change. */
+  .view {
+    --pink: #15324a; --pbg: #f3f7fa; --pacc: #1b6ca8; --pdim: #5b6b78; --pcard: #fff; --pline: #dde6ed;
+    background: var(--pbg); color: var(--pink);
+    padding: 1.35rem 1.5rem 1.6rem; flex: 1;
+    /* Only the background eases. Transitioning `color` here means every
+       descendant inherits a half-finished value, and anything that reads the
+       variable directly switches instantly while anything inheriting it lags —
+       so the headline sits dark-on-dark for half a second, or forever if the
+       transition clock is not running. The background carries the change. */
+    transition: background .55s ease;
+    font-size: .88rem;
+  }
+  .view.dark {
+    --pink: #eef3f7; --pbg: #0e1b26; --pacc: #4ea8e0; --pdim: #90a6b5; --pcard: #162733; --pline: #243846;
+  }
+  .view > * { transition: opacity .45s ease, transform .45s ease; }
+  .view > *[hidden] { display: none; }
+  .view > .in { opacity: 1; transform: none; }
+  .view > .out { opacity: 0; transform: translateY(6px); }
+
+  .view h3 { color: var(--pink); font-size: 1.6rem; line-height: 1.1; letter-spacing: -.025em; margin: 0 0 .45rem; font-weight: 800; }
+  .view h3 em { font-style: normal; color: var(--pacc); display: block; }
+  .view .sub { color: var(--pdim); margin: 0 0 1rem; font-size: .88rem; }
+  .view .cta {
+    display: inline-block; background: var(--pacc); color: #fff;
+    font-weight: 700; font-size: .85rem; padding: .6rem 1.1rem; border-radius: 6px;
+  }
+  .view .callbar {
+    background: var(--pink); color: var(--pbg);
+    margin: -1.35rem -1.5rem 1.05rem; padding: .55rem 1.1rem;
+    font-size: .78rem; letter-spacing: .02em;
+    transition: background .55s ease, opacity .45s ease, transform .45s ease;
+  }
+  .view .callbar b { color: inherit; }
+  .view .svc { display: grid; gap: .55rem; grid-template-columns: repeat(3, 1fr); margin-top: 1.2rem; }
+  .view .svc div {
+    background: var(--pcard); border: 1px solid var(--pline); border-radius: 7px; padding: .55rem .6rem;
+    transition: background .55s ease, border-color .55s ease;
+  }
+  .view .svc b { color: var(--pink); display: block; font-size: .78rem; margin-bottom: .2rem; }
+  .view .svc span { font-size: .72rem; color: var(--pdim); line-height: 1.35; }
+  .view .hrs {
+    margin-top: .9rem; padding: .6rem .75rem; border-radius: 7px;
+    background: var(--pcard); border: 1px dashed var(--pacc);
+    transition: background .55s ease, border-color .55s ease;
+  }
+  .view .hrs b { display: block; font-size: .78rem; color: var(--pacc); }
+  .view .hrs span { font-size: .74rem; color: var(--pdim); }
+
+  /* On a phone the two halves stack, and three service cards side by side in
+     a 320px column is three slivers. */
+  @media (max-width: 34rem) {
+    .view .svc { grid-template-columns: 1fr; }
+  }
+</style>
+
+<script>
+  (function () {
+    const ASKS = [
+      'Build a site for my plumbing business in Hamilton. 24/7 emergency callouts.',
+      'Make it darker, and put my phone number at the top.',
+      'Add the services we do.',
+      'Add our Christmas hours.',
+    ];
+
+    const view = document.getElementById('view');
+    const talk = document.getElementById('talk');
+    if (!view || !talk) return;
+
+    const lines = Array.from(talk.querySelectorAll('.line')) as HTMLElement[];
+    const typers = Array.from(talk.querySelectorAll('.t')) as HTMLElement[];
+    const parts = Array.from(view.children) as HTMLElement[];
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Everything visible is the finished state, which is what somebody with no
+    // JavaScript gets. The animation starts by emptying it.
+    function reset() {
+      lines.forEach((l) => { l.hidden = true; });
+      typers.forEach((t) => { t.textContent = ''; t.classList.remove('done'); });
+      parts.forEach((p) => { p.hidden = true; p.classList.remove('in'); p.classList.add('out'); });
+      view.classList.remove('dark');
+    }
+
+    function reveal(step: number) {
+      parts.filter((p) => p.dataset.at === String(step)).forEach((p, n) => {
+        p.hidden = false;
+        // A beat on the hidden side of the transition so it animates in rather
+        // than appearing fully formed. Deliberately a timer and not
+        // requestAnimationFrame: rAF does not fire when a page is not being
+        // painted — a background tab, or a headless browser — and this is a
+        // state change, not a paint hint. Hanging the only path to "visible"
+        // off a frame callback is how the preview ends up permanently blank.
+        setTimeout(() => p.classList.replace('out', 'in'), 30 + n * 90);
+      });
+    }
+
+    if (reduced) {
+      // No motion: the finished conversation beside the finished site.
+      lines.forEach((l) => { l.hidden = false; });
+      typers.forEach((t, i) => { t.textContent = ASKS[i]; t.classList.add('done'); });
+      parts.forEach((p) => { p.hidden = false; p.classList.remove('out'); p.classList.add('in'); });
+      view.classList.add('dark');
+      return;
+    }
+
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    async function run() {
+      for (;;) {
+        reset();
+        await wait(700);
+
+        for (let step = 0; step < ASKS.length; step += 1) {
+          const ask = ASKS[step];
+          const you = lines.find((l) => l.dataset.line === String(step) && l.classList.contains('you'));
+          const ai = lines.find((l) => l.dataset.line === String(step) && l.classList.contains('ai'));
+          const typer = typers[step];
+          if (!you || !ai || !typer) continue;
+
+          you.hidden = false;
+          for (let c = 0; c < ask.length; c += 1) {
+            typer.textContent = ask.slice(0, c + 1);
+            await wait(ask[c] === ' ' ? 14 : 22);
+          }
+          typer.classList.add('done');
+
+          await wait(420);
+          ai.hidden = false;
+
+          // The change itself. Each message does one visible thing, which is
+          // the only reason any of this is worth watching.
+          await wait(260);
+          if (step === 1) view.classList.add('dark');
+          reveal(step);
+
+          await wait(step === ASKS.length - 1 ? 2600 : 1150);
+        }
+
+        await wait(2200);
+      }
+    }
+
+    run();
+  })();
+</script>

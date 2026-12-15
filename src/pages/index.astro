@@ -5,25 +5,9 @@
 // settings screen is setup and setup is not an argument for buying.
 import Marketing from '../components/Marketing.astro';
 import GetStarted from '../components/GetStarted.astro';
+import HeroDemo from '../components/HeroDemo.astro';
 import { SHOWCASE, TRADES, showcaseUrl } from '../lib/gallery';
 import { ORIGIN } from '../lib/sites';
-
-// The hero loop. Three businesses, because one reads as a fluke and five is a
-// slideshow nobody waits out.
-const LOOP = [
-  {
-    ask: 'Build a site for my plumbing business in Hamilton. Emergency callouts, 24/7.',
-    name: 'Flowfix Plumbing', slug: 'flowfix-plumbing', shot: '/gallery/flowfix-plumbing.jpg',
-  },
-  {
-    ask: 'I run a cafe. I need our hours, a short menu with prices, and where we are.',
-    name: 'Kauri & Co', slug: 'kauri-and-co', shot: '/gallery/kauri-and-co.jpg',
-  },
-  {
-    ask: 'A site for my physio clinic in Cambridge. We take ACC, no referral needed.',
-    name: 'Riverbend Physio', slug: 'riverbend-physio', shot: '/gallery/riverbend-physio.jpg',
-  },
-];
 
 const instruction =
   'Your website, just ask. Tell ChatGPT or Claude what you want and Garage puts it live at ' +
@@ -47,32 +31,24 @@ const jsonld = {
   instruction={instruction}
   jsonld={jsonld}
 >
-  <!-- 1. Hero -->
+  <!-- 1. Hero. The pitch, then the whole width given over to the demo:
+       the conversation on one side, the site changing on the other. -->
   <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <h1>Your website.<br /><span class="acc">Just ask.</span></h1>
-        <p class="lede">
-          Tell ChatGPT or Claude what you want. Garage puts it live at
-          <code>yourname.garage.co.nz</code> in seconds. Change it any time by
-          asking again.
-        </p>
-        <div class="acts">
-          <a class="btn" href="#start">Build mine free</a>
-          <a class="btn ghost" href="#how">See how it works</a>
-        </div>
+    <div class="wrap">
+      <h1>Your website.<br /><span class="acc">Just ask.</span></h1>
+      <p class="lede">
+        Tell ChatGPT or Claude what you want. Garage puts it live at
+        <code>yourname.garage.co.nz</code> in seconds. Change it any time by
+        asking again.
+      </p>
+      <div class="acts">
+        <a class="btn" href="#start">Build mine free</a>
+        <a class="btn ghost" href="#how">See how it works</a>
       </div>
+    </div>
 
-      <div class="demo">
-        <div class="chat">
-          <p class="you"><b>You</b><span id="typed"></span><i class="caret"></i></p>
-          <p class="ai" id="reply" hidden><b>AI</b><span id="replyText"></span></p>
-        </div>
-        <div class="door" id="door">
-          <img id="shot" src={LOOP[0].shot} alt="" width="640" height="480" />
-          <div class="panel"></div>
-        </div>
-      </div>
+    <div class="wrap demo-wrap">
+      <HeroDemo />
     </div>
   </section>
 
@@ -243,25 +219,11 @@ const jsonld = {
   <style>
     .hero { padding: 4.5rem 0 3.5rem; }
     .hero h1 { margin-bottom: 1.5rem; }
-    .hero-grid { display: grid; gap: 3rem; align-items: center; }
-    @media (min-width: 60rem) { .hero-grid { grid-template-columns: 1.05fr 1fr; } }
+    .demo-wrap { margin-top: 2.75rem; }
     .acc { color: var(--acc); }
     .hero code { background: var(--line); padding: .08em .3em; border-radius: 4px; font-size: .9em; }
     .acts { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
 
-    .demo { display: grid; gap: 1rem; }
-    .chat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; }
-    .chat p { margin: 0 0 .6rem; display: flex; gap: .7rem; align-items: baseline; font-size: .95rem; }
-    .chat p:last-child { margin-bottom: 0; }
-    .chat b { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); min-width: 1.9rem; flex-shrink: 0; }
-    .chat .ai span { color: var(--dim); }
-    /* Belt and braces on the most-looked-at element on the site: a reply with
-       nothing in it cannot be on screen, whatever the hidden attribute says.
-       Keeps a half-painted frame from reading as "AI" followed by silence. */
-    .chat .ai:has(span:empty) { display: none; }
-    .chat strong { color: var(--acc); font-weight: 700; }
-    .caret { display: inline-block; width: 2px; height: 1em; background: var(--acc); vertical-align: -.15em; animation: blink 1s steps(1) infinite; flex-shrink: 0; }
-    @keyframes blink { 50% { opacity: 0; } }
 
     /* The roller door. It rolls up to show what is behind it — the motif the
        whole thing is named after. */
@@ -337,90 +299,7 @@ const jsonld = {
     .wait .small { flex-basis: 100%; margin: 0; }
   </style>
 
-  <script define:vars={{ LOOP }}>
-    // The hero loop: type the request, answer it, roll the door up on the site.
-    // Everything here is cosmetic — if any of it fails the page still reads.
-    (function () {
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const typed = document.getElementById('typed');
-      const reply = document.getElementById('reply');
-      const replyText = document.getElementById('replyText');
-      const shot = document.getElementById('shot');
-      const door = document.getElementById('door');
-      const caret = document.querySelector('.caret');
-      if (!typed || !reply || !replyText || !shot || !door) return;
-
-      if (reduced) {
-        // One finished example, no motion, no loop.
-        typed.textContent = LOOP[0].ask;
-        say(LOOP[0]);
-        door.classList.add('open');
-        if (caret) caret.remove();
-        return;
-      }
-
-      // The whole reply is written at once. Setting the sentence and the
-      // hostname separately leaves a frame where "Done — it's live at" can be
-      // on screen with nothing after it, which reads as a bug to anyone who
-      // catches it.
-      function say(d) {
-        replyText.textContent = '';
-        replyText.append("Done — it's live at ");
-        const strong = document.createElement('strong');
-        strong.textContent = d.slug + '.garage.co.nz';
-        replyText.append(strong);
-        reply.hidden = false;
-      }
-
-      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-      let i = 0;
-      let first = true;
-
-      async function run() {
-        for (;;) {
-          const d = LOOP[i % LOOP.length];
-          i += 1;
-
-          reply.hidden = true;
-          replyText.textContent = '';
-          typed.textContent = '';
-
-          // On the first pass the door is shut, because nothing has been built
-          // yet and watching it open is the whole point. On every pass after
-          // that it stays open on the previous site while the next request is
-          // typed — otherwise the hero is a black rectangle for three seconds
-          // of every seven, which is how it reads as broken even when it works.
-          if (first) door.classList.remove('open');
-
-          await wait(first ? 150 : 400);
-
-          for (let c = 0; c < d.ask.length; c += 1) {
-            typed.textContent = d.ask.slice(0, c + 1);
-            await wait(first ? 12 : (d.ask[c] === ' ' ? 18 : 26));
-          }
-
-          await wait(first ? 300 : 500);
-          say(d);
-
-          if (!first) {
-            // Roll it down over the old site, swap behind it, roll it up.
-            door.classList.remove('open');
-            await wait(820);
-          } else {
-            await wait(350);
-          }
-
-          shot.src = d.shot;
-          shot.alt = 'The ' + d.name + ' website';
-          door.classList.add('open');
-
-          await wait(4200);
-          first = false;
-        }
-      }
-      run();
-    })();
-
+  <script>
     // Gallery filter.
     (function () {
       const chips = document.querySelectorAll('.chip');
