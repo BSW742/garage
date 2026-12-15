@@ -22,6 +22,7 @@ export const EVENT_NAMES = [
   'gallery_click',    // ...or went to look at a demo site
   'waitlist_join',    // ...or asked for a custom domain
   'trade_view',       // a trade landing page was opened
+  'rebuild_request',  // somebody handed over their website address
 ] as const;
 
 const NAMES = new Set<string>(EVENT_NAMES);
