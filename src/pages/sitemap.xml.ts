@@ -9,7 +9,11 @@ import type { APIRoute } from 'astro';
 import { ORIGIN } from '../lib/sites';
 
 export const GET: APIRoute = () => {
-  const urls = ['/', '/connect', '/developers', '/llms.txt', '/openapi.json', '/.well-known/mcp.json'];
+  const urls = [
+    '/', '/plumbers', '/cafes', '/physio', '/builders',
+    '/connect', '/developers', '/privacy',
+    '/llms.txt', '/openapi.json', '/.well-known/mcp.json',
+  ];
 
   const body =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +

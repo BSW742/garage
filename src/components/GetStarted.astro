@@ -1,0 +1,144 @@
+---
+// Section 7: the only place on the page that asks anyone to do anything
+// fiddly. It is this far down on purpose — copying a block of text into a
+// settings screen is setup, and setup is not an argument for buying.
+//
+// The copy button sticks to the bottom of the screen on a phone once this
+// section is in view, because the request is taller than a phone and the
+// button would otherwise be somewhere above the fold the moment you read it.
+import { ASSISTANTS, request } from '../lib/onboarding';
+
+interface Props { ask?: string; }
+const { ask } = Astro.props;
+---
+<section id="start">
+  <div class="wrap narrow">
+    <p class="kicker">Get started</p>
+    <h2>Two minutes, start to live.</h2>
+    <p class="lede" style="margin-bottom:2rem">
+      Copy the request, paste it to your assistant, and it will walk you through
+      the rest. You never have to understand any of it.
+    </p>
+
+    <div class="tabs" role="tablist">
+      {ASSISTANTS.map((a, i) => (
+        <button class={`tab${i === 0 ? ' on' : ''}`} data-tab={a.id} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>{a.label}</button>
+      ))}
+    </div>
+
+    {ASSISTANTS.map((a, i) => (
+      <div class="panel" data-panel={a.id} hidden={i !== 0}>
+        <pre class="ask" data-prompt={a.id}>{request(a, ask)}</pre>
+        <div class="acts">
+          <button class="btn copy" data-copy-for={a.id} data-assistant={a.id}>Copy the request</button>
+          {a.open && (
+            <a class="btn ghost" href={a.open} target="_blank" rel="noopener" data-open={a.id}>{a.openLabel} ↗</a>
+          )}
+        </div>
+        {!a.open && (
+          <p class="small">
+            Open whichever assistant you use and paste it in. If it cannot connect
+            it will tell you — and the request still gives it a way to build your
+            site without connecting at all.
+          </p>
+        )}
+      </div>
+    ))}
+
+    <p class="small" id="copied" hidden>Copied. Now paste it into your assistant.</p>
+  </div>
+
+  <!-- Sticky on a phone only, and only while this section is on screen. -->
+  <div class="sticky" id="sticky" hidden>
+    <button class="btn" id="stickyCopy">Copy the request</button>
+  </div>
+</section>
+
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.25rem; }
+  .tab {
+    font: inherit; cursor: pointer; padding: .6rem 1.2rem; border-radius: 999px;
+    border: 1px solid var(--line); background: transparent; color: var(--dim);
+  }
+  .tab.on { border-color: var(--acc); background: var(--acc); color: var(--acc-ink); font-weight: 700; }
+  .ask {
+    white-space: pre-wrap; font-size: .8rem; line-height: 1.55; margin: 0 0 1.1rem;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 1.2rem; max-height: 16rem; overflow-y: auto;
+  }
+  .acts { display: flex; flex-wrap: wrap; gap: .7rem; }
+  .small { font-size: .92rem; color: var(--dim); margin-top: 1rem; }
+
+  .sticky {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
+    background: var(--paper); border-top: 1px solid var(--line);
+  }
+  .sticky .btn { width: 100%; text-align: center; }
+  @media (min-width: 46rem) { .sticky { display: none !important; } }
+</style>
+
+<script>
+  (function () {
+    const panels = document.querySelectorAll('[data-panel]');
+    let current = 'chatgpt';
+
+    function show(id: string) {
+      current = id;
+      document.querySelectorAll('.tab').forEach((t) => {
+        const on = (t as HTMLElement).dataset.tab === id;
+        t.classList.toggle('on', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      panels.forEach((p) => { (p as HTMLElement).hidden = (p as HTMLElement).dataset.panel !== id; });
+      const note = document.getElementById('copied');
+      if (note) note.hidden = true;
+    }
+
+    document.querySelectorAll('.tab').forEach((t) => {
+      t.addEventListener('click', () => show((t as HTMLElement).dataset.tab!));
+    });
+
+    async function copyCurrent(btn?: HTMLButtonElement) {
+      const pre = document.querySelector('[data-prompt="' + current + '"]');
+      const txt = pre ? pre.textContent || '' : '';
+      const note = document.getElementById('copied');
+      try {
+        await navigator.clipboard.writeText(txt);
+        if (note) { note.textContent = 'Copied. Now paste it into your assistant.'; note.hidden = false; }
+        if (btn) {
+          const was = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = was; }, 2500);
+        }
+        (window as any).track?.('copy_request', current);
+      } catch {
+        // Clipboard refused — an insecure context, or permission denied. The
+        // request is already on screen, so say so rather than failing silently
+        // at the one step the rest of the page exists to reach.
+        if (note) { note.textContent = 'Select the request above and copy it manually.'; note.hidden = false; }
+      }
+    }
+
+    document.querySelectorAll('.copy').forEach((el) => {
+      el.addEventListener('click', () => copyCurrent(el as HTMLButtonElement));
+    });
+    document.getElementById('stickyCopy')?.addEventListener('click', (e) => {
+      copyCurrent(e.currentTarget as HTMLButtonElement);
+    });
+    document.querySelectorAll('[data-open]').forEach((el) => {
+      el.addEventListener('click', () => (window as any).track?.('open_assistant', (el as HTMLElement).dataset.open));
+    });
+
+    // The sticky bar appears only while the section is on screen, so it is not
+    // hovering over the hero before anybody has decided anything.
+    const section = document.getElementById('start');
+    const sticky = document.getElementById('sticky');
+    if (section && sticky && 'IntersectionObserver' in window) {
+      new IntersectionObserver(
+        ([entry]) => { sticky.hidden = !entry.isIntersecting; },
+        { rootMargin: '-25% 0px -10% 0px' },
+      ).observe(section);
+    }
+  })();
+</script>

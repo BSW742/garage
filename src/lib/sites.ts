@@ -53,6 +53,9 @@ export const RESERVED_SLUGS = new Set([
   'page', 'pages', 'me', 'my', 'app', 'auth', 'billing', 'gallery',
   'developers', 'developer', 'discover', 'showcase', 'examples', 'start',
   'connect', 'setup', 'install', 'onboarding', 'guide',
+  // The trade landing pages, and the trades they might grow into.
+  'plumbers', 'plumber', 'cafes', 'cafe', 'physio', 'physios', 'builders',
+  'builder', 'electricians', 'electrician', 'clinics', 'clinic', 'tradies',
   // mail and directory infrastructure — the dangerous ones
   'www', 'mail', 'email', 'smtp', 'imap', 'pop', 'pop3', 'webmail', 'mx',
   'autodiscover', 'autoconfig', 'mta-sts', 'dkim', 'dmarc', 'spf', 'ns', 'ns1',

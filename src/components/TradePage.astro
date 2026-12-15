@@ -1,0 +1,141 @@
+---
+// One trade landing page. Four of these exist as separate files rather than a
+// dynamic [trade] route, because a dynamic single-segment route would sit in
+// front of src/pages/[...path].ts and break the permanent redirects from the
+// old garage.co.nz/<slug> links.
+//
+// The argument is the homepage's, told to one person, with the request already
+// written for their job — which is the part they would otherwise have to think
+// of themselves, and the reason a blank chat box loses people.
+import Marketing from './Marketing.astro';
+import GetStarted from './GetStarted.astro';
+import { SHOWCASE, showcaseUrl, type Trade } from '../lib/gallery';
+import { ORIGIN } from '../lib/sites';
+
+interface Props { trade: Trade; }
+const { trade } = Astro.props;
+
+const featured = trade.featured
+  .map((slug) => SHOWCASE.find((s) => s.slug === slug))
+  .filter(Boolean) as typeof SHOWCASE;
+
+const instruction =
+  `${trade.heading} Tell ChatGPT or Claude what you want and Garage puts it live at ` +
+  'yourname.garage.co.nz in seconds. Free hosting for New Zealand businesses — no coding, ' +
+  'no account, no credit card.';
+---
+<Marketing
+  title={`${trade.heading} | Garage — free NZ website hosting`}
+  instruction={instruction}
+  canonical={`${ORIGIN}/${trade.slug}`}
+>
+  <section class="hero">
+    <div class="wrap narrow">
+      <p class="kicker"><a href="/">Garage</a> · for {trade.label}</p>
+      <h1>{trade.heading}</h1>
+      <p class="lede">{trade.lede}</p>
+      <div class="acts">
+        <a class="btn" href="#start">Build mine free</a>
+        <a class="btn ghost" href="/#gallery">See examples</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip">
+    <div class="wrap">
+      <span>Free</span><span>No coding</span><span>No account</span>
+      <span>No credit card</span><span>Live in seconds</span>
+    </div>
+  </div>
+
+  {featured.length > 0 && (
+    <section>
+      <div class="wrap narrow">
+        <p class="kicker">What that looks like</p>
+        <h2>Built the way yours would be.</h2>
+        <div class="cards">
+          {featured.map((s) => (
+            <a class="shot-card" href={showcaseUrl(s)} data-slug={s.slug}>
+              <div class="door">
+                <img src={s.shot} alt={`The ${s.name} website`} loading="lazy" width="640" height="480" />
+                <div class="panel"></div>
+              </div>
+              <div class="meta"><strong>{s.name}</strong><span>{s.line}</span></div>
+            </a>
+          ))}
+        </div>
+        <p class="small">
+          Demonstration businesses that do not exist. Every one says so on its
+          own page.
+        </p>
+      </div>
+    </section>
+  )}
+
+  <GetStarted ask={trade.prompt} />
+
+  <section>
+    <div class="wrap narrow">
+      <p class="kicker">Also</p>
+      <h2>The short version.</h2>
+      <dl>
+        <dt>What does it cost?</dt>
+        <dd>Nothing. A <code>garage.co.nz</code> address stays free.</dd>
+        <dt>How do I change it later?</dt>
+        <dd>Ask again. You pick a passphrase when the site is made; tell any assistant that phrase and it can edit the site.</dd>
+        <dt>Can I use my own domain?</dt>
+        <dd>Not yet — <a href="/#faq">join the list</a> and we will email you once, when it works.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <style>
+    .hero { padding: 4.5rem 0 3rem; }
+    .hero h1 { margin-bottom: 1.5rem; }
+    .kicker a { color: var(--dim); }
+    .acts { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+    .strip { background: var(--ink); color: var(--paper); padding: 1.1rem 0; }
+    .strip .wrap { display: flex; flex-wrap: wrap; gap: .6rem 2rem; font-size: .82rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .cards { display: grid; gap: 1.3rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin-top: 2rem; }
+    .shot-card { text-decoration: none; color: inherit; }
+    .door { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--card); aspect-ratio: 4 / 3; }
+    .door img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+    .door .panel {
+      position: absolute; inset: 0; transform: translateY(0); background: var(--ink);
+      background-image: repeating-linear-gradient(180deg, rgba(255,255,255,.07) 0 2px, transparent 2px 14px);
+      transition: transform .9s cubic-bezier(.3,.8,.3,1);
+    }
+    .door.open .panel { transform: translateY(-101%); }
+    @media (prefers-reduced-motion: reduce) { .door .panel { display: none; } }
+    .shot-card .meta { padding: .8rem .1rem 0; }
+    .shot-card strong { display: block; }
+    .shot-card span { display: block; color: var(--dim); font-size: .92rem; }
+    .shot-card:hover .door { border-color: var(--acc); }
+    .small { font-size: .92rem; color: var(--dim); margin-top: 1rem; }
+    dl { margin: 2rem 0 0; }
+    dt { font-weight: 700; margin-top: 1.4rem; }
+    dd { margin: .35rem 0 0; color: var(--dim); }
+  </style>
+
+  <script define:vars={{ slug: trade.slug }}>
+    (function () {
+      if (window.track) window.track('trade_view', slug);
+      const doors = document.querySelectorAll('.door');
+      if (!('IntersectionObserver' in window)) {
+        doors.forEach((d) => d.classList.add('open'));
+        return;
+      }
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e, n) => {
+          if (!e.isIntersecting) return;
+          setTimeout(() => e.target.classList.add('open'), n * 110);
+          io.unobserve(e.target);
+        });
+      }, { rootMargin: '0px 0px -8% 0px' });
+      doors.forEach((d) => io.observe(d));
+      document.querySelectorAll('.shot-card').forEach((c) => {
+        c.addEventListener('click', () => window.track && window.track('gallery_click', c.dataset.slug));
+      });
+    })();
+  </script>
+</Marketing>

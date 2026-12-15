@@ -1,0 +1,33 @@
+# Staging. A separate Worker, so production is untouched by anything here.
+#
+# Same D1 and same R2 as production on purpose: a marketing page reviewed
+# against invented data tells you nothing about whether it works. The marketing
+# pages only read, with two exceptions worth knowing — the custom-domain
+# waitlist and the event counter both write to the real tables.
+#
+# Deploy with:  npx wrangler deploy -c wrangler.staging.toml
+
+name = "garage-staging"
+main = "./dist/_worker.js/index.js"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "garage-db"
+database_id = "e6d7164f-47c7-4d1a-b7a9-53fc8b733133"
+
+# Assets uploaded by agents and served from each site's own hostname at
+# /_assets/<name>. Bytes are addressed by content hash, so they are immutable
+# and cached for a year.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "garage-images"
+
+# No routes. Staging answers only on its own workers.dev address — a second
+# worker on garage.co.nz would be a coin toss over which one served a request.
+workers_dev = true

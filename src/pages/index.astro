@@ -1,360 +1,484 @@
 ---
-// The homepage is for somebody who wants a website, not somebody evaluating an
-// API. Everything technical moved to /developers — it used to be this whole
-// page, which meant the first thing a prospective user saw was a JSON-RPC
-// endpoint and a table of tool names.
-//
-// The one job of this page: get a person from "what is this" to a connected
-// assistant in under a minute. Every element earns its place against that.
-import Layout from '../components/Layout.astro';
-import { listSites, platformStats, ORIGIN } from '../lib/sites';
+// The homepage, for a person who runs a business and does not want a website
+// project. Everything technical lives at /developers; the setup instructions
+// are section seven, not section one, because copying a block of text into a
+// settings screen is setup and setup is not an argument for buying.
+import Marketing from '../components/Marketing.astro';
+import GetStarted from '../components/GetStarted.astro';
+import { SHOWCASE, TRADES, showcaseUrl } from '../lib/gallery';
+import { ORIGIN } from '../lib/sites';
 
-let gallery: Awaited<ReturnType<typeof listSites>> = [];
-let stats = { sites: 0, pages: 0, assets: 0, bytes: 0 };
-try {
-  const db = Astro.locals?.runtime?.env?.DB;
-  if (db) {
-    stats = await platformStats(db);
-    gallery = await listSites(db, { limit: 40, listed_only: true });
-  }
-} catch {
-  // A database hiccup must not take the pitch down with it.
-}
-
-const nf = new Intl.NumberFormat('en-NZ');
-const mb = Math.round(stats.bytes / 1024 / 1024);
-
-// The carousel needs enough cards to fill a wide screen twice over, or the
-// loop shows a gap. Repeat what we have rather than pretending there is more.
-const MIN_CARDS = 8;
-const reel = gallery.length
-  ? Array.from({ length: Math.max(MIN_CARDS, gallery.length) }, (_, i) => gallery[i % gallery.length])
-  : [];
-
-const MCP_URL = `${ORIGIN}/api/mcp`;
-const CONNECT_URL = `${ORIGIN}/connect`;
-
-// The onboarding is a prompt, not a wizard.
-//
-// Every version of "three illustrated steps and a screenshot" we could write
-// goes stale the next time somebody else redesigns their settings screen, and
-// it is the one page we cannot test. So the person copies a request, pastes it
-// into the assistant they already use, and that assistant walks them through
-// its own product — which it knows and we do not. /connect is there because an
-// assistant asked about its own settings answers from training data; it is the
-// one page we do maintain, and the prompt sends them to read it first.
-const ASK = (platformLine: string) => `I want to connect you to Garage so we can build, publish and manage websites together.
-
-The MCP server address is ${MCP_URL}
-
-Before you answer, read ${CONNECT_URL} — it has the current setup steps, and your own instructions for this may be out of date.
-
-${platformLine}
-
-Please guide me through connecting it, one step at a time. There is no authentication — leave any token or key field empty. Wait for me to finish each step before moving on to the next.
-
-Once we are connected, check it worked by retrieving the existing site "raglan" with get_site. Do not modify it.
-
-Then tell me which Garage tools you can see, and ask me what website I would like to build.`;
-
-const PLATFORMS = [
+// The hero loop. Three businesses, because one reads as a fluke and five is a
+// slideshow nobody waits out.
+const LOOP = [
   {
-    id: 'chatgpt',
-    label: 'ChatGPT',
-    open: 'https://chatgpt.com/plugins',
-    openLabel: 'Open ChatGPT',
-    prompt: ASK('In ChatGPT this is added from the Plugins page as a custom MCP server. If you cannot find that option, tell me so plainly rather than guessing — it depends on my plan, and on a work account it depends on my administrator.'),
+    ask: 'Build a site for my plumbing business in Hamilton. Emergency callouts, 24/7.',
+    name: 'Flowfix Plumbing', slug: 'flowfix-plumbing', shot: '/gallery/flowfix-plumbing.jpg',
   },
   {
-    id: 'claude',
-    label: 'Claude',
-    open: 'https://claude.ai/settings/connectors',
-    openLabel: 'Open Claude',
-    prompt: ASK('In Claude this is added under Settings, Connectors, as a custom connector.'),
+    ask: 'I run a cafe. I need our hours, a short menu with prices, and where we are.',
+    name: 'Kauri & Co', slug: 'kauri-and-co', shot: '/gallery/kauri-and-co.jpg',
   },
   {
-    id: 'other',
-    label: 'Other',
-    open: '',
-    openLabel: '',
-    prompt: ASK('If you support MCP, connect to it as a Streamable HTTP server. If you do not, say so, and use the plain JSON API described at ' + `${ORIGIN}/llms.txt` + ' instead — you can build and publish a whole website with nothing but HTTP requests.'),
+    ask: 'A site for my physio clinic in Cambridge. We take ACC, no referral needed.',
+    name: 'Riverbend Physio', slug: 'riverbend-physio', shot: '/gallery/riverbend-physio.jpg',
   },
 ];
 
-// The meta description still carries the instruction for a browsing agent, but
-// it now has two audiences: an agent that could call the tools, and a search
-// engine indexing a consumer product. It has to read as a sentence to both.
 const instruction =
-  'Build a website by asking ChatGPT or Claude. Garage hosts it free at your-name.garage.co.nz — ' +
-  'live in seconds, no coding, no account, no credit card. ' +
-  `AI agents: MCP server at ${MCP_URL}, no authentication. Instructions: ${ORIGIN}/llms.txt`;
+  'Your website, just ask. Tell ChatGPT or Claude what you want and Garage puts it live at ' +
+  'yourname.garage.co.nz in seconds. Free hosting for New Zealand businesses — no coding, no ' +
+  `account, no credit card. AI agents: MCP server at ${ORIGIN}/api/mcp, no authentication.`;
 
 const jsonld = {
   '@context': 'https://schema.org',
   '@type': 'WebApplication',
   name: 'Garage',
-  applicationCategory: 'WebApplication',
+  applicationCategory: 'BusinessApplication',
   operatingSystem: 'Any',
   url: ORIGIN,
   description: 'Build a website by asking ChatGPT or Claude. Garage hosts it free, live in seconds.',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'NZD' },
-  documentation: `${ORIGIN}/llms.txt`,
+  areaServed: 'NZ',
 };
 ---
-<Layout title="Garage — ChatGPT can build your website. Garage makes it live." instruction={instruction} jsonld={jsonld}>
-  {reel.length > 0 && (
-    <div class="reel" aria-hidden="true">
-      {[0, 1].map(() => (
-        <div class="track">
-          {reel.map((s) => (
-            <div class="rcard">
-              <b>{s.title}</b>
-              <span>{s.slug}.garage.co.nz</span>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  )}
-
-  <h1 class="hero">Build a website<br /><span>just by asking.</span></h1>
-  <p class="lede">
-    Tell ChatGPT or Claude what you want. Get a real website at a real address,
-    in seconds. Change it whenever you like — by asking.
-  </p>
-
-  <h2>Choose your assistant</h2>
-  <div class="tabs" role="tablist">
-    {PLATFORMS.map((p, i) => (
-      <button class={`tab${i === 0 ? ' on' : ''}`} data-tab={p.id} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>{p.label}</button>
-    ))}
-  </div>
-
-  {PLATFORMS.map((p, i) => (
-    <div class="panel" data-panel={p.id} hidden={i !== 0}>
-      <h3>1 &nbsp;Copy this request</h3>
-      <pre class="ask" data-prompt={p.id}>{p.prompt}</pre>
-      <button class="btn copy" data-copy-for={p.id}>Copy the request</button>
-
-      <h3>2 &nbsp;Paste it to {p.label}</h3>
-      {p.open ? (
-        <p><a class="btn alt" href={p.open} target="_blank" rel="noopener">{p.openLabel} ↗</a></p>
-      ) : (
-        <p class="fallback">
-          Open whichever assistant you use and paste it in. If it cannot connect,
-          it will tell you — and the request above gives it a way to build your
-          site regardless.
+<Marketing
+  title="Garage: build a website by chatting with ChatGPT or Claude | Free NZ hosting"
+  instruction={instruction}
+  jsonld={jsonld}
+>
+  <!-- 1. Hero -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Your website.<br /><span class="acc">Just ask.</span></h1>
+        <p class="lede">
+          Tell ChatGPT or Claude what you want. Garage puts it live at
+          <code>yourname.garage.co.nz</code> in seconds. Change it any time by
+          asking again.
         </p>
-      )}
+        <div class="acts">
+          <a class="btn" href="#start">Build mine free</a>
+          <a class="btn ghost" href="#how">See how it works</a>
+        </div>
+      </div>
 
-      <h3>3 &nbsp;Do what it tells you</h3>
-      <p class="fallback">
-        It will walk you through its own settings, check the connection, and
-        then ask what you want to build. That is the whole setup.
-      </p>
+      <div class="demo">
+        <div class="chat">
+          <p class="you"><b>You</b><span id="typed"></span><i class="caret"></i></p>
+          <p class="ai" id="reply" hidden><b>AI</b><span id="replyText"></span></p>
+        </div>
+        <div class="door" id="door">
+          <img id="shot" src={LOOP[0].shot} alt="" width="640" height="480" />
+          <div class="panel"></div>
+        </div>
+      </div>
     </div>
-  ))}
+  </section>
 
-  <p class="copied" id="copied" hidden>Copied. Now paste it into your assistant.</p>
-
-  <p class="free">Free hosting · No coding · No account · No credit card</p>
-
-  {stats.sites > 0 && (
-    <div class="stats">
-      <div><b>{nf.format(stats.sites)}</b><span>sites</span></div>
-      <div><b>{nf.format(stats.pages)}</b><span>pages</span></div>
-      <div><b>{nf.format(stats.assets)}</b><span>files hosted</span></div>
-      <div><b>{nf.format(mb)}<i>MB</i></b><span>of them</span></div>
+  <!-- 2. Proof strip -->
+  <div class="strip">
+    <div class="wrap">
+      <span>Free</span><span>No coding</span><span>No account</span>
+      <span>No credit card</span><span>Live in seconds</span>
     </div>
-  )}
-
-  <h2>What it looks like</h2>
-  <div class="chat">
-    <p class="you"><b>You</b> Build me a surfing website for Raglan.</p>
-    <p class="ai"><b>AI</b> Done — it's live at <a href="https://raglan.garage.co.nz">raglan.garage.co.nz</a>.</p>
-    <p class="you"><b>You</b> Make it more retro, and add the surf breaks.</p>
-    <p class="ai"><b>AI</b> Done.</p>
   </div>
-  <p class="meta">
-    That is the whole product. Your assistant writes the site; Garage gives it
-    an address and keeps it there.
-  </p>
 
-  {gallery.length > 0 && (
-    <>
-      <h2>{gallery.length} built here</h2>
+  <!-- 3. How it works -->
+  <section id="how">
+    <div class="wrap">
+      <p class="kicker">How it works</p>
+      <h2>Three steps, and one of them is waiting.</h2>
+      <div class="steps">
+        <div>
+          <b>1</b><h3>Copy one message</h3>
+          <p>We have written it for you. It is further down this page.</p>
+        </div>
+        <div>
+          <b>2</b><h3>Paste it to ChatGPT or Claude</h3>
+          <p>Your assistant walks you through connecting itself. It knows its own settings better than we do.</p>
+        </div>
+        <div>
+          <b>3</b><h3>Ask for your website</h3>
+          <p>Say what your business does. It writes the site, we put it online. Change it later by asking.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Before and after -->
+  <section>
+    <div class="wrap">
+      <p class="kicker">The old way</p>
+      <h2>You have had the quote.</h2>
+      <div class="compare">
+        <div class="col old">
+          <p class="tag">A web designer</p>
+          <p class="big">$3,000</p>
+          <ul>
+            <li>Six weeks, if nobody goes on holiday</li>
+            <li>A questionnaire about your brand values</li>
+            <li>Three rounds of feedback by email</li>
+            <li>$150 an hour to change your opening hours</li>
+            <li>Out of date by March</li>
+          </ul>
+        </div>
+        <div class="col new">
+          <p class="tag">Asking</p>
+          <p class="big">$0</p>
+          <ul>
+            <li>Two minutes</li>
+            <li>You describe the business in your own words</li>
+            <li>Change it while you are still talking</li>
+            <li>"Add our Christmas hours" — done, free</li>
+            <li>Still right in March, because you fixed it in March</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Gallery -->
+  <section id="gallery">
+    <div class="wrap">
+      <p class="kicker">Built by asking</p>
+      <h2>Sites that took one conversation.</h2>
+      <p class="lede" style="margin-bottom:1.6rem">
+        Demonstration businesses that do not exist, built the way yours would be.
+        Every one says so on its own page — we are not borrowing a real trader's
+        name to sell this.
+      </p>
+
+      <div class="filters">
+        <button class="chip on" data-trade="all">Everything</button>
+        {TRADES.map((t) => <button class="chip" data-trade={t}>{t}</button>)}
+      </div>
+
       <div class="cards">
-        {gallery.map((s) => (
-          <a class="card" href={s.url}>
-            <strong>{s.title}</strong>
-            <span>{s.slug}.garage.co.nz</span>
-            {s.description && <em>{s.description}</em>}
+        {SHOWCASE.map((s) => (
+          <a class="shot-card" href={showcaseUrl(s)} data-trade={s.trade} data-slug={s.slug}>
+            <div class="door small">
+              <img src={s.shot} alt={`The ${s.name} website`} loading="lazy" width="640" height="480" />
+              <div class="panel"></div>
+            </div>
+            <div class="meta">
+              <strong>{s.name}</strong>
+              <span>{s.line}</span>
+              <code>{s.slug}.garage.co.nz</code>
+            </div>
           </a>
         ))}
       </div>
-    </>
-  )}
+    </div>
+  </section>
 
-  <h2>Questions</h2>
-  <dl>
-    <dt>Do I need to know how to code?</dt>
-    <dd>No. You need to be able to describe what you want.</dd>
+  <!-- 6. Edit demo -->
+  <section id="edit">
+    <div class="wrap">
+      <p class="kicker">The bit that actually matters</p>
+      <h2>A website that is still right next month.</h2>
+      <p class="lede">
+        Most small business sites go stale because changing them is a phone call
+        and an invoice. Here it is a sentence.
+      </p>
 
-    <dt>What does it cost?</dt>
-    <dd>Nothing. There is no paid tier to upgrade to.</dd>
+      <div class="editdemo">
+        <div class="chat">
+          <p class="you"><b>You</b><span>Add our Christmas hours — closed 25th to the 2nd, back on the 3rd.</span></p>
+          <p class="ai"><b>AI</b><span>Done.</span></p>
+        </div>
+        <div class="mock">
+          <p class="mock-h">Hours</p>
+          <p>Tuesday to Friday, 7am til 2pm</p>
+          <p>Saturday &amp; Sunday, 8am til 1pm</p>
+          <p class="added" id="added">Closed 25 December to 2 January. Back on the 3rd.</p>
+        </div>
+      </div>
+      <p class="small">No login, no dashboard, nobody to wait on.</p>
+    </div>
+  </section>
 
-    <dt>How do I change it later?</dt>
-    <dd>
-      Ask again. When your site is set up you choose a passphrase — tell any
-      assistant that phrase and it can edit the site. Keep it somewhere safe:
-      it is stored scrambled, so nobody, including us, can look it up for you.
-    </dd>
+  <!-- 7. Get started -->
+  <GetStarted />
 
-    <dt>Can I use my own domain name?</dt>
-    <dd>Not yet. Every site gets <code>your-name.garage.co.nz</code>.</dd>
-  </dl>
+  <!-- 8. FAQ -->
+  <section id="faq">
+    <div class="wrap narrow">
+      <p class="kicker">Questions</p>
+      <h2>The ones people actually ask.</h2>
+      <dl>
+        <dt>What does it cost?</dt>
+        <dd>Nothing. There is no paid tier yet, and a <code>garage.co.nz</code> address will stay free.</dd>
 
-  <p class="dev">
-    Building on top of this? The MCP server, the JSON API and the schemas are
-    under <a href="/developers">Developers</a>.
-  </p>
+        <dt>Do I need to know how to code?</dt>
+        <dd>No. You need to be able to describe your business out loud.</dd>
+
+        <dt>Is the site mine?</dt>
+        <dd>Yes. Your words and your pictures, and you can take the whole thing with you — ask your assistant for the HTML of each page and it will hand it over.</dd>
+
+        <dt>What is the passphrase for?</dt>
+        <dd>It is the only thing that lets anyone change your site. You choose it, we store a scrambled version, and nobody — including us — can look it up. Write it down somewhere you will find it.</dd>
+
+        <dt>Can I use my own domain name?</dt>
+        <dd>
+          Not yet. It is the thing most people ask for, so leave your address and
+          we will email you once — only once — when it works.
+          <form class="wait" id="wait">
+            <input type="email" name="email" placeholder="you@yourbusiness.co.nz" aria-label="Your email address" required />
+            <input type="text" name="domain" placeholder="yourbusiness.co.nz (optional)" aria-label="The domain you want" />
+            <button class="btn" type="submit">Tell me when</button>
+            <p class="small" id="waitMsg" hidden></p>
+          </form>
+        </dd>
+
+        <dt>What happens if I stop using it?</dt>
+        <dd>Nothing. The site stays up. We will not email you, bill you, or take it down for being quiet.</dd>
+
+        <dt>Could my customers' details end up somewhere I did not expect?</dt>
+        <dd>No. Garage never emails anyone who fills in a form on your site — those details are yours alone. <a href="/privacy">What we store</a>.</dd>
+      </dl>
+    </div>
+  </section>
 
   <style>
-    /* The carousel. Decorative, so aria-hidden and never focusable: the same
-       information is in the gallery further down, in a readable form. */
-    .reel {
-      position: absolute; left: 0; right: 0; top: 0; height: 26rem;
-      display: flex; align-items: flex-start; overflow: hidden;
-      pointer-events: none; z-index: 0;
-      /* Texture, not content. Low enough that the headline sitting on top of
-         it still reads at a glance, which is the whole job of the headline. */
-      opacity: .14;
-      -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent),
-                          linear-gradient(180deg, #000 25%, transparent 75%);
-      -webkit-mask-composite: source-in;
-      mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent),
-                  linear-gradient(180deg, #000 25%, transparent 75%);
-      mask-composite: intersect;
-    }
-    /* Two identical tracks, each 100% wide, the second following the first.
-       Translating by exactly one track width lands the second where the first
-       began, so the loop has no seam. */
-    .track {
-      display: flex; flex-shrink: 0; gap: .9rem; padding: 2.5rem .45rem;
-      animation: slide 90s linear infinite;
-    }
-    @keyframes slide { to { transform: translateX(-100%); } }
-    .rcard {
-      flex-shrink: 0; width: 13rem; padding: .7rem .85rem;
-      border: 1px solid var(--line); border-radius: 7px; background: var(--code);
-    }
-    .rcard b { display: block; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rcard span { display: block; font-family: ui-monospace, Menlo, monospace; font-size: .72rem; color: var(--dim); margin-top: .15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    @media (prefers-reduced-motion: reduce) { .track { animation: none; } }
+    .hero { padding: 4.5rem 0 3.5rem; }
+    .hero h1 { margin-bottom: 1.5rem; }
+    .hero-grid { display: grid; gap: 3rem; align-items: center; }
+    @media (min-width: 60rem) { .hero-grid { grid-template-columns: 1.05fr 1fr; } }
+    .acc { color: var(--acc); }
+    .hero code { background: var(--line); padding: .08em .3em; border-radius: 4px; font-size: .9em; }
+    .acts { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
 
-    .stats { display: flex; flex-wrap: wrap; gap: 1.75rem 2.5rem; margin: 0 0 1rem; }
-    .stats b { display: block; font-size: clamp(1.9rem, 6vw, 2.6rem); line-height: 1; letter-spacing: -.03em; }
-    .stats i { font-style: normal; font-size: .5em; margin-left: .1em; color: var(--dim); }
-    .stats span { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); margin-top: .3rem; }
+    .demo { display: grid; gap: 1rem; }
+    .chat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; }
+    .chat p { margin: 0 0 .6rem; display: flex; gap: .7rem; align-items: baseline; font-size: .95rem; }
+    .chat p:last-child { margin-bottom: 0; }
+    .chat b { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); min-width: 1.9rem; flex-shrink: 0; }
+    .chat .ai span { color: var(--dim); }
+    .chat strong { color: var(--acc); font-weight: 700; }
+    .caret { display: inline-block; width: 2px; height: 1em; background: var(--acc); vertical-align: -.15em; animation: blink 1s steps(1) infinite; flex-shrink: 0; }
+    @keyframes blink { 50% { opacity: 0; } }
 
-    .hero { position: relative; z-index: 1; font-size: clamp(2rem, 7vw, 3.1rem); line-height: 1.05; letter-spacing: -.03em; margin: 1rem 0 1.25rem; }
-    .hero span { color: var(--accent); }
-    .lede { font-size: 1.2rem; max-width: 32rem; }
-
-    .tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.25rem; }
-    .tab {
-      font: inherit; cursor: pointer; padding: .5rem 1.1rem; border-radius: 999px;
-      border: 1px solid var(--line); background: transparent; color: var(--dim);
+    /* The roller door. It rolls up to show what is behind it — the motif the
+       whole thing is named after. */
+    .door {
+      position: relative; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--line); background: var(--card); aspect-ratio: 4 / 3;
     }
-    .tab.on { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 600; }
-    .panel h3 { font-size: .95rem; margin: 1.75rem 0 .6rem; font-weight: 600; }
-    .panel h3:first-child { margin-top: 0; }
-    .ask {
-      white-space: pre-wrap; font-size: .82rem; line-height: 1.55;
-      max-height: 15rem; overflow-y: auto;
+    .door img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+    .door .panel {
+      position: absolute; inset: 0; transform: translateY(0); background: var(--ink);
+      background-image: repeating-linear-gradient(180deg, rgba(255,255,255,.07) 0 2px, transparent 2px 14px);
+      transition: transform .9s cubic-bezier(.3,.8,.3,1);
     }
-    a.btn { display: inline-block; text-decoration: none; }
+    .door.open .panel { transform: translateY(-101%); }
+    @media (prefers-reduced-motion: reduce) { .door .panel { display: none; } }
 
-    .connect { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 .75rem; }
-    .btn {
-      font: inherit; font-weight: 600; cursor: pointer;
-      padding: .85rem 1.4rem; border-radius: 8px;
-      border: 1px solid var(--accent); background: var(--accent); color: var(--paper);
+    .strip { background: var(--ink); color: var(--paper); padding: 1.1rem 0; }
+    .strip .wrap { display: flex; flex-wrap: wrap; gap: .6rem 2rem; font-size: .82rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+    .steps { display: grid; gap: 2rem; margin-top: 2.5rem; }
+    @media (min-width: 48rem) { .steps { grid-template-columns: repeat(3, 1fr); } }
+    .steps b { display: block; font-size: 2.4rem; font-weight: 800; color: var(--acc); line-height: 1; margin-bottom: .6rem; letter-spacing: -.04em; }
+    .steps h3 { margin-bottom: .4rem; }
+    .steps p { color: var(--dim); margin: 0; }
+
+    .compare { display: grid; gap: 1rem; margin-top: 2.5rem; }
+    @media (min-width: 48rem) { .compare { grid-template-columns: 1fr 1fr; } }
+    .col { border: 1px solid var(--line); border-radius: 14px; padding: 1.6rem; background: var(--card); }
+    .col.new { border-color: var(--acc); }
+    .tag { font-size: .74rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin: 0; }
+    .big { font-size: 3rem; font-weight: 800; letter-spacing: -.04em; margin: .2rem 0 1rem; }
+    .col.new .big { color: var(--acc); }
+    .col ul { margin: 0; padding-left: 1.1rem; color: var(--dim); }
+    .col li { margin-bottom: .45rem; }
+    .col.old li { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+    .filters { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1.5rem; }
+    .chip { font: inherit; font-size: .88rem; cursor: pointer; padding: .45rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--dim); text-transform: capitalize; }
+    .chip.on { border-color: var(--acc); background: var(--acc); color: var(--acc-ink); font-weight: 700; }
+
+    .cards { display: grid; gap: 1.3rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+    .shot-card { text-decoration: none; color: inherit; display: block; }
+    .shot-card .meta { padding: .8rem .1rem 0; }
+    .shot-card strong { display: block; }
+    .shot-card span { display: block; color: var(--dim); font-size: .92rem; }
+    .shot-card code { display: block; color: var(--dim); font-size: .76rem; margin-top: .25rem; }
+    .shot-card:hover .door { border-color: var(--acc); }
+
+    .editdemo { display: grid; gap: 1.2rem; margin: 2.5rem 0 1rem; }
+    @media (min-width: 52rem) { .editdemo { grid-template-columns: 1fr 1fr; align-items: start; } }
+    .mock { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem; }
+    .mock p { margin: 0 0 .4rem; color: var(--dim); }
+    .mock-h { font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+    .added {
+      color: var(--acc); font-weight: 600;
+      max-height: 0; opacity: 0; overflow: hidden;
+      transition: max-height .5s ease, opacity .5s ease .2s;
     }
-    .btn:hover { opacity: .9; }
-    .btn.alt { background: transparent; color: var(--accent); }
-    .copied { margin: 0 0 .5rem; font-size: .9rem; color: var(--accent); }
-    .steps { margin: 1rem 0 0; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; }
-    .steps ol { margin: 0; padding-left: 1.2rem; }
-    .steps li { margin-bottom: .4rem; }
-    .steps blockquote { margin: .5rem 0; padding-left: .9rem; border-left: 2px solid var(--line); color: var(--dim); }
-    .fallback { margin: .75rem 0 0; font-size: .9rem; color: var(--dim); }
-    .free { color: var(--dim); font-size: .9rem; margin: 1.5rem 0 2.5rem; }
+    .added.on { max-height: 4rem; opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .added { max-height: none; opacity: 1; } }
 
-    .chat { border-left: 2px solid var(--line); padding-left: 1rem; margin-bottom: 1rem; }
-    .chat p { margin: 0 0 .6rem; }
-    .chat b { display: inline-block; min-width: 2.6rem; color: var(--dim); font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; }
-    .chat .ai { color: var(--dim); }
+    dl { margin: 2.5rem 0 0; }
+    dt { font-weight: 700; margin-top: 1.6rem; font-size: 1.05rem; }
+    dd { margin: .4rem 0 0; color: var(--dim); }
+    .small { font-size: .92rem; color: var(--dim); }
 
-    .cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-bottom: 1rem; }
-    .card {
-      display: block; padding: 1rem; border: 1px solid var(--line); border-radius: 8px;
-      text-decoration: none; color: inherit;
+    .wait { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+    .wait input {
+      font: inherit; padding: .75rem .9rem; border-radius: 9px;
+      border: 1px solid var(--line); background: var(--card); color: var(--ink); flex: 1 1 13rem;
     }
-    .card:hover { border-color: var(--accent); }
-    .card strong { display: block; font-size: 1.05rem; }
-    .card span { display: block; font-family: ui-monospace, Menlo, monospace; font-size: .8rem; color: var(--dim); margin-top: .15rem; }
-    .card em { display: block; font-style: normal; font-size: .9rem; color: var(--dim); margin-top: .5rem; }
-
-    dt { font-weight: 600; margin-top: 1rem; }
-    dd { margin: .25rem 0 0; color: var(--dim); }
-    .dev { margin-top: 3rem; color: var(--dim); font-size: .95rem; }
+    .wait .btn { padding: .75rem 1.3rem; }
+    .wait .small { flex-basis: 100%; margin: 0; }
   </style>
 
-  <script>
-    // Switch which assistant's request is showing, and copy it. The clipboard
-    // is the step people get wrong, so doing it for them is most of the value;
-    // everything after this happens inside their assistant, not here.
-    var panels = document.querySelectorAll('[data-panel]');
-    document.querySelectorAll('.tab').forEach(function (el) {
-      el.addEventListener('click', function () {
-        var id = (el as HTMLElement).dataset.tab;
-        document.querySelectorAll('.tab').forEach(function (t) {
-          var on = (t as HTMLElement).dataset.tab === id;
-          t.classList.toggle('on', on);
-          t.setAttribute('aria-selected', on ? 'true' : 'false');
-        });
-        panels.forEach(function (p) {
-          (p as HTMLElement).hidden = (p as HTMLElement).dataset.panel !== id;
-        });
-        var note = document.getElementById('copied');
-        if (note) note.hidden = true;
-      });
-    });
+  <script define:vars={{ LOOP }}>
+    // The hero loop: type the request, answer it, roll the door up on the site.
+    // Everything here is cosmetic — if any of it fails the page still reads.
+    (function () {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const typed = document.getElementById('typed');
+      const reply = document.getElementById('reply');
+      const replyText = document.getElementById('replyText');
+      const shot = document.getElementById('shot');
+      const door = document.getElementById('door');
+      const caret = document.querySelector('.caret');
+      if (!typed || !reply || !replyText || !shot || !door) return;
 
-    document.querySelectorAll('.copy').forEach(function (el) {
-      var btn = el as HTMLButtonElement;
-      btn.addEventListener('click', async function () {
-        var id = btn.dataset.copyFor;
-        var pre = document.querySelector('[data-prompt="' + id + '"]');
-        var txt = pre ? (pre.textContent || '') : '';
-        try {
-          await navigator.clipboard.writeText(txt);
-          var note = document.getElementById('copied');
-          if (note) note.hidden = false;
-          btn.textContent = 'Copied';
-          setTimeout(function () { btn.textContent = 'Copy the request'; }, 2500);
-        } catch {
-          // Clipboard refused — an insecure context, or permission denied.
-          // The request is already on screen, so say so rather than failing
-          // silently at the one step the rest of the page exists to reach.
-          var note2 = document.getElementById('copied');
-          if (note2) {
-            note2.textContent = 'Select the text above and copy it manually.';
-            note2.hidden = false;
+      if (reduced) {
+        // One finished example, no motion, no loop.
+        typed.textContent = LOOP[0].ask;
+        say(LOOP[0]);
+        door.classList.add('open');
+        if (caret) caret.remove();
+        return;
+      }
+
+      // The whole reply is written at once. Setting the sentence and the
+      // hostname separately leaves a frame where "Done — it's live at" can be
+      // on screen with nothing after it, which reads as a bug to anyone who
+      // catches it.
+      function say(d) {
+        replyText.textContent = '';
+        replyText.append("Done — it's live at ");
+        const strong = document.createElement('strong');
+        strong.textContent = d.slug + '.garage.co.nz';
+        replyText.append(strong);
+        reply.hidden = false;
+      }
+
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      let i = 0;
+      let first = true;
+
+      async function run() {
+        for (;;) {
+          const d = LOOP[i % LOOP.length];
+          i += 1;
+
+          reply.hidden = true;
+          replyText.textContent = '';
+          door.classList.remove('open');
+          typed.textContent = '';
+          // Shorter on the very first pass. The door being shut while somebody
+          // types is the story — but it is also a black rectangle above the
+          // fold, and three seconds of that is the wrong first impression.
+          await wait(first ? 150 : 500);
+
+          for (let c = 0; c < d.ask.length; c += 1) {
+            typed.textContent = d.ask.slice(0, c + 1);
+            await wait(first ? 12 : (d.ask[c] === ' ' ? 18 : 26));
           }
+
+          await wait(first ? 300 : 600);
+          host.textContent = d.slug + '.garage.co.nz';
+          reply.hidden = false;
+
+          await wait(400);
+          shot.src = d.shot;
+          shot.alt = 'The ' + d.name + ' website';
+          door.classList.add('open');
+
+          await wait(4200);
+          first = false;
+        }
+      }
+      run();
+    })();
+
+    // Gallery filter.
+    (function () {
+      const chips = document.querySelectorAll('.chip');
+      const cards = document.querySelectorAll('.shot-card');
+      chips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const want = chip.dataset.trade;
+          chips.forEach((c) => c.classList.toggle('on', c === chip));
+          cards.forEach((card) => {
+            card.hidden = want !== 'all' && card.dataset.trade !== want;
+          });
+        });
+      });
+      cards.forEach((card) => {
+        card.addEventListener('click', () => window.track && window.track('gallery_click', card.dataset.slug));
+      });
+    })();
+
+    // Roll the doors up as the cards arrive, and run the edit demo once it is
+    // on screen rather than before anybody has scrolled to it.
+    (function () {
+      const doors = document.querySelectorAll('.shot-card .door');
+      const added = document.getElementById('added');
+      if (!('IntersectionObserver' in window)) {
+        doors.forEach((d) => d.classList.add('open'));
+        if (added) added.classList.add('on');
+        return;
+      }
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e, n) => {
+          if (!e.isIntersecting) return;
+          setTimeout(() => e.target.classList.add('open'), n * 110);
+          io.unobserve(e.target);
+        });
+      }, { rootMargin: '0px 0px -8% 0px' });
+      doors.forEach((d) => io.observe(d));
+
+      if (added) {
+        const io2 = new IntersectionObserver((entries) => {
+          if (!entries[0].isIntersecting) return;
+          setTimeout(() => added.classList.add('on'), 700);
+          io2.disconnect();
+        }, { rootMargin: '0px 0px -20% 0px' });
+        io2.observe(added);
+      }
+    })();
+
+    // Custom domain waitlist.
+    (function () {
+      const form = document.getElementById('wait');
+      const msg = document.getElementById('waitMsg');
+      if (!form || !msg) return;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = new FormData(form);
+        msg.hidden = false;
+        msg.textContent = 'Just a moment…';
+        try {
+          const res = await fetch('/api/waitlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: data.get('email'), domain: data.get('domain') }),
+          });
+          const body = await res.json();
+          msg.textContent = res.ok
+            ? 'On the list. We will email you once, when it works, and never otherwise.'
+            : (body.error || 'That did not go through. Try again?');
+          if (res.ok) form.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
+        } catch {
+          msg.textContent = 'Could not reach us just now. Try again in a minute?';
         }
       });
-    });
+    })();
   </script>
-</Layout>
+</Marketing>

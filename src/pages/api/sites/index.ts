@@ -15,7 +15,11 @@ export const GET: APIRoute = ({ locals, url }) =>
   guard(async () => {
     const db = getDb(locals);
     if (!db) return fail('Database unavailable.', 503);
-    const sites = await listSites(db, { limit: url.searchParams.get('limit') });
+    // Listed-only, like the gallery. "Every live site" is not a public
+    // directory we should be publishing — several sites here are a redesign
+    // somebody has not shown their client yet, and a site's own URL is how it
+    // is meant to be found.
+    const sites = await listSites(db, { limit: url.searchParams.get('limit'), listed_only: true });
     return json({ count: sites.length, sites });
   });
 

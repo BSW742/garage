@@ -29,10 +29,13 @@ operating the platform, because the platform has no UI to operate.
    `src/middleware.ts` and served by `src/lib/serve.ts`.
    `src/pages/[...path].ts` is now only the permanent redirect from the old
    `garage.co.nz/<slug>` links.
-4. **The apex pages** — `/` is the pitch and the onboarding, `/developers` is
-   everything technical, and `/connect` is the only page here written for a
-   model rather than a person: the homepage hands somebody a prompt to paste
-   into their own assistant, and `/connect` is what that assistant then reads.
+4. **The apex pages** — `/` and the four trade pages are marketing, aimed at a
+   business owner; `/developers` is everything technical; `/privacy` is a list
+   of facts rather than a legal document; and `/connect` is the only page here
+   written for a model rather than a person. The marketing pages use
+   `src/components/Marketing.astro`, the technical ones still use the older
+   `Layout.astro` — two looks on one site, which is a thing to fix rather than
+   ignore.
 
 The first two are thin wrappers over `src/lib/sites.ts`. Add a capability
 there and it shows up everywhere at once.
@@ -121,11 +124,25 @@ there and it shows up everywhere at once.
     carries a last-checked date, and it tells the model to trust its own docs
     about its own menus and this page about garage. Changing the UI of another
     company's product is not our job and never will be.
-18. **Every overwrite keeps a version.** `writeLivePage` snapshots before it
+18. **The gallery is a curated list, not a query.** `SHOWCASE` in
+    `src/lib/gallery.ts`. Everything else on garage lists itself automatically
+    and that is exactly what went wrong: the homepage filled with unofficial
+    redesigns of a hospital, an airport and a steel firm, none of whom had been
+    asked. A query cannot tell a proud customer from somebody else's trademark;
+    a list can, because a person wrote it. Adding a real customer means asking
+    them first. The demo sites in it are businesses that do not exist and each
+    says so on its own page.
+19. **Counting, not tracking.** `src/lib/events.ts`. Fixed list of event names,
+    no cookies, no identifiers, no IP addresses, nothing joining two visits.
+    That is why there is no consent banner, and why `/privacy` can be short
+    enough to read. Everything else the brief wanted tracked — sites per day,
+    edited within seven days — is computed from data already in D1 rather than
+    collected.
+20. **Every overwrite keeps a version.** `writeLivePage` snapshots before it
     writes, which is what makes `set_page` safe to call as often as a
     conversation needs. Restoring is itself a write, so it versions too and is
     therefore reversible.
-19. **Decode the path yourself.** Reading `url.pathname` in middleware gives
+21. **Decode the path yourself.** Reading `url.pathname` in middleware gives
     you the percent-encoded form. Astro used to decode route params for us;
     forgetting it turns `/About%20Us` into `about-20us` and loses the page.
 
@@ -150,7 +167,15 @@ npm run preview                  # build + the real workerd runtime
 npm run db:local                 # apply schema.sql locally
 npm run seed:local               # two invented sites, so the gallery is not empty
 npm run deploy                   # build + wrangler deploy
+npx wrangler deploy -c wrangler.staging.toml   # a separate worker, own URL
 ```
+
+**Staging.** `wrangler.staging.toml` is a second Worker with no routes, sharing
+production's D1 and R2. It would answer on `garage-staging.ben-6a6.workers.dev`
+except that workers.dev is disabled on the account — Cloudflare returns 1042 —
+so the current way to show somebody a change is to render the pages locally and
+publish them to a garage site. `launch.garage.co.nz` is that, noindexed, and is
+itself a reasonable demonstration that the product works.
 
 **Verify in the workerd runtime, not just `astro dev`.** The sharp/`detect-libc`
 bundle failure and the cross-origin 403 on `DELETE` both only appeared there.

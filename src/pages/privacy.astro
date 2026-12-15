@@ -1,0 +1,98 @@
+---
+// What garage stores. Written as a list of facts rather than a legal document,
+// because a legal document is not what anybody clicking this link wants to
+// know — and because every sentence here is checkable against the schema.
+//
+// This is not terms of service. That is a separate document and needs somebody
+// qualified to write it.
+import Marketing from '../components/Marketing.astro';
+import { ORIGIN } from '../lib/sites';
+
+const instruction =
+  'What Garage stores and what it does not. No cookies, no tracking, no analytics on your site. ' +
+  'Details your customers leave on your site are yours alone — Garage never emails them.';
+---
+<Marketing title="What Garage stores | Garage" instruction={instruction}>
+  <section>
+    <div class="wrap narrow">
+      <p class="kicker"><a href="/">Garage</a> · Privacy</p>
+      <h1>What we store.</h1>
+      <p class="lede">
+        The short version: your website, and almost nothing else.
+      </p>
+
+      <h2>On this website</h2>
+      <p>
+        No cookies. No advertising. No third-party analytics — nothing on these
+        pages talks to anybody but us.
+      </p>
+      <p>
+        We do count a handful of things: how many people copied the connection
+        request, which assistant they chose, which trade page they came from.
+        Those are counts and nothing else — no identifier, no IP address, nothing
+        that could join two visits together or point at a person. That is why
+        there is no cookie banner on this site.
+      </p>
+
+      <h2>On the sites built here</h2>
+      <p>
+        Nothing is added to your site. No tracking script, no analytics, no
+        advertising, no Garage badge. The page we serve is the markup your
+        assistant wrote, and nothing else.
+      </p>
+
+      <h2>Your site's own data</h2>
+      <p>
+        If your site collects anything — a prize draw entry, an email address —
+        those details belong to you. <strong>Garage never emails them.</strong>
+        There is no code anywhere in this platform that sends mail to a visitor
+        of your site, and the form tells them so in writing. When you pass that
+        list on, you are the one keeping or breaking that promise.
+      </p>
+
+      <h2>What we hold about you</h2>
+      <ul>
+        <li>Your site: its name, its pages, and any files you uploaded.</li>
+        <li>A scrambled version of your passphrase. Not the passphrase — a one-way hash of it, which is why nobody here can tell you what it was.</li>
+        <li>An email address, only if you gave us one for a reply or for the custom-domain list.</li>
+      </ul>
+      <p>
+        We do not sell any of it, and there is nobody to sell it to. There is no
+        account system, so there is no profile of you to build.
+      </p>
+
+      <h2>Getting it back, or getting rid of it</h2>
+      <p>
+        Ask your assistant for the HTML of each page and it will hand the whole
+        site over — it is yours and it is plain HTML. To delete a site, ask it to
+        delete the pages, or email us and we will do it.
+      </p>
+
+      <h2>Who to ask</h2>
+      <p>
+        A person reads <a href="mailto:hello@garage.co.nz">hello@garage.co.nz</a>.
+        If something here does not match what you see, tell us — it is meant to
+        be checkable.
+      </p>
+
+      <p class="small">
+        Sites on Garage are served from Cloudflare's network, which is how a page
+        written in Hamilton loads quickly in Auckland. The data itself is held in
+        Cloudflare's databases and object storage.
+      </p>
+    </div>
+  </section>
+
+  <style>
+    section { padding: 4rem 0; }
+    h1 { margin-bottom: 1.25rem; }
+    h2 { font-size: 1.3rem; margin: 2.5rem 0 .75rem; }
+    .kicker a { color: var(--dim); }
+    p, li { color: var(--dim); }
+    .lede { color: var(--dim); }
+    strong { color: var(--ink); }
+    ul { padding-left: 1.2rem; }
+    li { margin-bottom: .5rem; }
+    .small { font-size: .9rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+  </style>
+</Marketing>

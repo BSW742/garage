@@ -1,0 +1,160 @@
+---
+// The layout for the pages aimed at a person rather than an agent: the
+// homepage and the trade pages.
+//
+// /developers and /connect keep the old Layout. They are reference material
+// read by people who already know what this is, and dressing them up would not
+// make them better — but it does mean the site currently has two looks, which
+// is a thing to fix rather than a thing to ignore.
+//
+// No web fonts. The brief asked for a chunky geometric sans, and the honest
+// trade is that fetching one costs a render-blocking round trip on a page whose
+// whole promise is speed. The system stack at weight 800 with tight tracking
+// gets most of the way there and costs nothing.
+interface Props {
+  title: string;
+  instruction: string;
+  jsonld?: unknown;
+  canonical?: string;
+}
+const { title, instruction, jsonld, canonical } = Astro.props;
+const href = canonical ?? new URL(Astro.url.pathname, 'https://garage.co.nz').href;
+---
+<html lang="en-NZ">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={instruction} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={href} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={instruction} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={href} />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Still the instruction channel for a browsing agent, even on a page
+         written for a person. -->
+    <meta name="mcp-server" content="https://garage.co.nz/api/mcp" />
+    <meta name="ai-instructions" content="https://garage.co.nz/llms.txt" />
+    <link rel="alternate" type="application/json" href="/openapi.json" title="OpenAPI schema" />
+
+    {jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld)} />}
+
+    <style is:global>
+      :root {
+        --ink: #141210;
+        --paper: #faf7f2;
+        --dim: #6c645c;
+        --line: #e2dad0;
+        --acc: #ff5a1f;
+        --acc-ink: #fff;
+        --card: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #f6f2ec;
+          --paper: #14120f;
+          --dim: #a39a90;
+          --line: #302a24;
+          --acc: #ff6b33;
+          --acc-ink: #17120e;
+          --card: #1c1813;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after {
+          animation-duration: .001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: .001ms !important;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 17px/1.6 ui-sans-serif, -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+        -webkit-text-size-adjust: 100%;
+        overflow-wrap: break-word;
+      }
+      .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
+      .narrow { max-width: 44rem; }
+
+      h1, h2, h3 { letter-spacing: -.035em; line-height: 1.02; margin: 0; font-weight: 800; }
+      h1 { font-size: clamp(2.6rem, 8.5vw, 5rem); }
+      h2 { font-size: clamp(1.9rem, 5vw, 3rem); }
+      h3 { font-size: 1.15rem; letter-spacing: -.02em; }
+      p { margin: 0 0 1rem; }
+      a { color: var(--acc); }
+
+      section { padding: 4.5rem 0; border-top: 1px solid var(--line); }
+      section:first-of-type { border-top: 0; }
+      .kicker {
+        font-size: .74rem; font-weight: 700; letter-spacing: .18em;
+        text-transform: uppercase; color: var(--dim); margin: 0 0 1rem;
+      }
+      .lede { font-size: 1.25rem; color: var(--dim); max-width: 34rem; }
+
+      .btn {
+        display: inline-block; font: inherit; font-weight: 700; cursor: pointer;
+        padding: 1.05rem 1.9rem; border-radius: 10px; text-decoration: none;
+        border: 2px solid var(--acc); background: var(--acc); color: var(--acc-ink);
+      }
+      .btn:hover { filter: brightness(1.07); }
+      .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+
+      code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+      footer.site {
+        border-top: 1px solid var(--line); padding: 3rem 0 4rem;
+        color: var(--dim); font-size: .92rem;
+      }
+      footer.site a { color: var(--dim); }
+      footer.site nav { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-bottom: 1rem; }
+    </style>
+  </head>
+  <body>
+    <slot />
+
+    <footer class="site">
+      <div class="wrap">
+        <nav>
+          <a href="/">Garage</a>
+          <a href="/plumbers">Plumbers</a>
+          <a href="/cafes">Cafes</a>
+          <a href="/physio">Physios</a>
+          <a href="/builders">Builders</a>
+          <a href="/developers">Developers</a>
+          <a href="/connect">Connect</a>
+          <a href="/privacy">Privacy</a>
+          <a href="mailto:hello@garage.co.nz">hello@garage.co.nz</a>
+        </nav>
+        <p>
+          Websites built by asking. Hosted free in New Zealand on
+          <code>yourname.garage.co.nz</code>.
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      // One counter, no cookies, no identifiers. Fired on the way out of the
+      // page so it never makes anybody wait for it.
+      (window as any).track = function (name: string, detail?: string) {
+        try {
+          const body = JSON.stringify({ name, detail });
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon('/api/events', new Blob([body], { type: 'application/json' }));
+          } else {
+            fetch('/api/events', { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'application/json' } });
+          }
+        } catch {
+          // Never let a missing count break a button.
+        }
+      };
+    </script>
+  </body>
+</html>

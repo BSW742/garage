@@ -1,0 +1,6 @@
+---
+import TradePage from '../components/TradePage.astro';
+import { TRADE_PAGES } from '../lib/gallery';
+const trade = TRADE_PAGES.find((t) => t.slug === 'physio')!;
+---
+<TradePage trade={trade} />
