@@ -25,13 +25,17 @@ operating the platform, because the platform has no UI to operate.
    `get_spin_to_win_entries`, `get_spin_to_win_stats`, `disable_spin_to_win`.
 2. **Plain JSON** — `/api/sites`, `/api/sites/{slug}`,
    `/api/sites/{slug}/pages`. For agents that can only fetch a URL.
-3. **HTML** — the apex is the pitch. Every site is its own hostname,
-   `<slug>.garage.co.nz`, routed by `src/middleware.ts` and served by
-   `src/lib/serve.ts`. `src/pages/[...path].ts` is now only the permanent
-   redirect from the old `garage.co.nz/<slug>` links.
+3. **HTML** — every site is its own hostname, `<slug>.garage.co.nz`, routed by
+   `src/middleware.ts` and served by `src/lib/serve.ts`.
+   `src/pages/[...path].ts` is now only the permanent redirect from the old
+   `garage.co.nz/<slug>` links.
+4. **The apex pages** — `/` is the pitch and the onboarding, `/developers` is
+   everything technical, and `/connect` is the only page here written for a
+   model rather than a person: the homepage hands somebody a prompt to paste
+   into their own assistant, and `/connect` is what that assistant then reads.
 
-All three are thin wrappers over `src/lib/sites.ts`. Add a capability there and
-it shows up everywhere at once.
+The first two are thin wrappers over `src/lib/sites.ts`. Add a capability
+there and it shows up everywhere at once.
 
 ## Rules that are load-bearing
 
@@ -108,11 +112,20 @@ it shows up everywhere at once.
     odds live in client-side JavaScript is one the visitor can read and the
     owner can be accused of rigging. Anything built next to it — forms, carts
     — follows the same split: markup in the page, truth on the server.
-17. **Every overwrite keeps a version.** `writeLivePage` snapshots before it
+17. **Onboarding is a prompt, not a wizard.** Every "three steps and a
+    screenshot" we could write goes stale the next time somebody redesigns
+    their settings screen, and it is the one page we cannot test. So the person
+    copies a request and their own assistant walks them through its own
+    product. `/connect` exists because an assistant asked about its own
+    settings answers from training data — it is the one page we maintain, it
+    carries a last-checked date, and it tells the model to trust its own docs
+    about its own menus and this page about garage. Changing the UI of another
+    company's product is not our job and never will be.
+18. **Every overwrite keeps a version.** `writeLivePage` snapshots before it
     writes, which is what makes `set_page` safe to call as often as a
     conversation needs. Restoring is itself a write, so it versions too and is
     therefore reversible.
-18. **Decode the path yourself.** Reading `url.pathname` in middleware gives
+19. **Decode the path yourself.** Reading `url.pathname` in middleware gives
     you the percent-encoded form. Astro used to decode route params for us;
     forgetting it turns `/About%20Us` into `about-20us` and loses the page.
 

@@ -19,11 +19,16 @@ https://garage.co.nz/api/mcp
 
 Stateless Streamable HTTP, JSON-RPC 2.0, no authentication.
 
+For a person: [garage.co.nz](https://garage.co.nz) hands you a request to paste
+into ChatGPT or Claude, and that assistant walks you through connecting itself.
+It reads [garage.co.nz/connect](https://garage.co.nz/connect) first, which is
+the maintained copy of the setup steps.
+
 | Client | How |
 |---|---|
 | Claude Code | `claude mcp add --transport http garage https://garage.co.nz/api/mcp` |
 | Claude desktop / web | Settings → Connectors → Add custom connector → paste the URL |
-| ChatGPT | Settings → Connectors → Add → paste the URL, or build an Action from `/openapi.json` |
+| ChatGPT | Plugins → + → Add custom MCP server → paste the URL, no authentication |
 
 ```bash
 curl -s https://garage.co.nz/api/mcp \

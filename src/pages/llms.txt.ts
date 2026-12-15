@@ -37,6 +37,11 @@ POST https://garage.co.nz/api/mcp
 A stateless Streamable-HTTP MCP server. No API key, no account, no OAuth. Send
 JSON-RPC 2.0 and start with \`initialize\`, then \`tools/list\`.
 
+If a user has asked you to connect yourself to Garage, read
+https://garage.co.nz/connect first. It carries the current setup steps for
+Claude, ChatGPT and anything else, and it is maintained — your own instructions
+for your settings screens may be older than the screens are.
+
 \`\`\`bash
 curl -s https://garage.co.nz/api/mcp \\
   -H 'Content-Type: application/json' \\

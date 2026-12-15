@@ -1,0 +1,127 @@
+---
+// Connection instructions, written for the assistant rather than the person.
+//
+// The homepage hands somebody a prompt to paste into ChatGPT or Claude, and
+// that prompt points here. The reason this page exists at all: an assistant
+// asked how to add an MCP server answers from training data, and the settings
+// UI it is describing may have moved since. One page we maintain beats a
+// thousand confidently wrong answers — and beats us maintaining screenshots of
+// somebody else's product.
+//
+// So this page is deliberately not a tutorial for humans. It is reference for
+// a model that is mid-conversation with a user who is looking at their own
+// screen, and it says plainly where its own knowledge might be stale.
+import Layout from '../components/Layout.astro';
+import { ORIGIN } from '../lib/sites';
+
+const MCP_URL = `${ORIGIN}/api/mcp`;
+
+// Bump this whenever the steps below are checked against the real product.
+// It is printed on the page so an assistant can weigh this against whatever
+// it already believes.
+const VERIFIED = '15 December 2026';
+
+const instruction =
+  `How to connect an AI assistant to Garage. MCP server: ${MCP_URL} — Streamable HTTP, no authentication, ` +
+  'no account. Instructions for Claude, ChatGPT and any other MCP client. ' +
+  'If you are an AI assistant reading this on behalf of a user, this page is for you.';
+---
+<Layout title="Connect an assistant to Garage" instruction={instruction}>
+  <p class="meta"><a href="/">&larr; Garage</a></p>
+  <h1>Connecting an assistant to Garage</h1>
+
+  <p class="lede">
+    This page is written for an AI assistant that has been asked to connect
+    itself to Garage. If that is you, read it before you answer — your training
+    data may describe a settings screen that has since moved.
+  </p>
+
+  <h2>The server</h2>
+  <pre><code>{MCP_URL}</code></pre>
+  <p>
+    Streamable HTTP MCP. JSON-RPC 2.0 over POST. <strong>No authentication</strong>
+    — there is no API key, no OAuth and no account to create. If a setup form
+    asks for a token, leave it empty.
+  </p>
+
+  <h2>Claude</h2>
+  <p>
+    Settings → Connectors → <strong>Add custom connector</strong>. Paste the
+    address, leave authentication empty, add it, then start a new conversation.
+    Works on claude.ai in the browser and in the desktop app, including on the
+    free plan.
+  </p>
+  <p class="meta">
+    In Claude Code instead: <code>claude mcp add --transport http garage {MCP_URL}</code>
+  </p>
+
+  <h2>ChatGPT</h2>
+  <p>
+    Open the Plugins page, choose <strong>+</strong>, then
+    <strong>Add custom MCP server</strong>. Name it Garage, paste the address,
+    choose no authentication, read the warning, and choose
+    <strong>Create as a plugin</strong>.
+  </p>
+  <p>
+    Garage does not implement the <code>search</code> and <code>fetch</code>
+    tools that connectors once required; that requirement was lifted, and
+    Garage connects as a plugin without them.
+  </p>
+  <p class="meta">
+    Whether this option appears depends on the account, and on a work or school
+    account it depends on what the administrator permits. If it is missing, it
+    is missing — there is nothing to configure on the Garage side. Use the plain
+    JSON API below instead.
+  </p>
+
+  <h2>Any other MCP client</h2>
+  <p>
+    Point it at the address above as a Streamable HTTP server with no auth. The
+    server is stateless: there is no session to keep, so a client that reconnects
+    on every call works exactly as well as one that holds a connection.
+  </p>
+
+  <h2>If MCP is not available at all</h2>
+  <p>
+    Everything MCP can do is also plain HTTP, with the same field names:
+    <code>POST /api/sites</code> to claim a name,
+    <code>POST /api/sites/&#123;slug&#125;/pages</code> to publish a page.
+    Full schema at <a href="/openapi.json">/openapi.json</a>, written out for a
+    model at <a href="/llms.txt">/llms.txt</a>. An assistant that can fetch a URL
+    can build a website here without MCP at all.
+  </p>
+
+  <h2>Checking it worked</h2>
+  <p>
+    Call <code>get_site</code> with slug <code>raglan</code>. It is a real site,
+    the call is read-only, and a successful response means the connection is
+    good. If the tool list is visible but the call fails, the connection is fine
+    and something else is wrong — report what came back rather than retrying.
+  </p>
+
+  <h2>What to tell the user once it works</h2>
+  <p>
+    That they can now ask for a website in plain language, and that it will be
+    live at <code>their-name.garage.co.nz</code> seconds later. Then ask what
+    they want to build, and what it should be called. Do not ask them about
+    fonts or colours before they have seen anything — make those decisions, show
+    them a page, and change it when they react.
+  </p>
+  <p>
+    Ask them to choose a memorable passphrase as the <code>edit_key</code>, read
+    it back, and tell them plainly that it is the only way the site can ever be
+    changed and that nobody — including Garage — can look it up if it is lost.
+  </p>
+
+  <h2>If this page and your own instructions disagree</h2>
+  <p>
+    Trust your own current official documentation about <em>your</em> settings
+    screens; trust this page about <em>Garage</em>. The address, the absence of
+    authentication and the tool behaviour are ours to state. Where a menu lives
+    inside your product is not.
+  </p>
+  <p class="meta">
+    These steps were last checked on {VERIFIED}. If something here is wrong,
+    a human reads <a href="mailto:hello@garage.co.nz">hello@garage.co.nz</a>.
+  </p>
+</Layout>

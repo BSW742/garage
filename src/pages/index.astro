@@ -32,6 +32,54 @@ const reel = gallery.length
   : [];
 
 const MCP_URL = `${ORIGIN}/api/mcp`;
+const CONNECT_URL = `${ORIGIN}/connect`;
+
+// The onboarding is a prompt, not a wizard.
+//
+// Every version of "three illustrated steps and a screenshot" we could write
+// goes stale the next time somebody else redesigns their settings screen, and
+// it is the one page we cannot test. So the person copies a request, pastes it
+// into the assistant they already use, and that assistant walks them through
+// its own product — which it knows and we do not. /connect is there because an
+// assistant asked about its own settings answers from training data; it is the
+// one page we do maintain, and the prompt sends them to read it first.
+const ASK = (platformLine: string) => `I want to connect you to Garage so we can build, publish and manage websites together.
+
+The MCP server address is ${MCP_URL}
+
+Before you answer, read ${CONNECT_URL} — it has the current setup steps, and your own instructions for this may be out of date.
+
+${platformLine}
+
+Please guide me through connecting it, one step at a time. There is no authentication — leave any token or key field empty. Wait for me to finish each step before moving on to the next.
+
+Once we are connected, check it worked by retrieving the existing site "raglan" with get_site. Do not modify it.
+
+Then tell me which Garage tools you can see, and ask me what website I would like to build.`;
+
+const PLATFORMS = [
+  {
+    id: 'chatgpt',
+    label: 'ChatGPT',
+    open: 'https://chatgpt.com/plugins',
+    openLabel: 'Open ChatGPT',
+    prompt: ASK('In ChatGPT this is added from the Plugins page as a custom MCP server. If you cannot find that option, tell me so plainly rather than guessing — it depends on my plan, and on a work account it depends on my administrator.'),
+  },
+  {
+    id: 'claude',
+    label: 'Claude',
+    open: 'https://claude.ai/settings/connectors',
+    openLabel: 'Open Claude',
+    prompt: ASK('In Claude this is added under Settings, Connectors, as a custom connector.'),
+  },
+  {
+    id: 'other',
+    label: 'Other',
+    open: '',
+    openLabel: '',
+    prompt: ASK('If you support MCP, connect to it as a Streamable HTTP server. If you do not, say so, and use the plain JSON API described at ' + `${ORIGIN}/llms.txt` + ' instead — you can build and publish a whole website with nothing but HTTP requests.'),
+  },
+];
 
 // The meta description still carries the instruction for a browsing agent, but
 // it now has two audiences: an agent that could call the tools, and a search
@@ -69,55 +117,45 @@ const jsonld = {
     </div>
   )}
 
-  <h1 class="hero">ChatGPT can build your website.<br /><span>Garage makes it live.</span></h1>
+  <h1 class="hero">Build a website<br /><span>just by asking.</span></h1>
   <p class="lede">
-    Tell it what you want. Get a real website at a real address, in seconds.
-    Change it whenever you like — by asking.
+    Tell ChatGPT or Claude what you want. Get a real website at a real address,
+    in seconds. Change it whenever you like — by asking.
   </p>
 
-  <div class="connect">
-    <button class="btn" data-for="claude" data-copy={MCP_URL} data-go="https://claude.ai/settings/connectors">Connect Claude</button>
-    <button class="btn alt" data-for="chatgpt" data-copy={MCP_URL} data-go="https://chatgpt.com/plugins">Connect ChatGPT</button>
+  <h2>Choose your assistant</h2>
+  <div class="tabs" role="tablist">
+    {PLATFORMS.map((p, i) => (
+      <button class={`tab${i === 0 ? ' on' : ''}`} data-tab={p.id} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>{p.label}</button>
+    ))}
   </div>
 
-  <!-- Revealed by the matching button. Server-rendered rather than built in
-       JavaScript, so the steps are in the HTML a search engine and a browsing
-       agent read, not only in the page a person clicked. -->
-  <div class="steps" id="step-claude" hidden>
-    <p class="copied">Address copied. A tab is opening at Claude's connector settings.</p>
-    <ol>
-      <li>Choose <b>Add custom connector</b>.</li>
-      <li>Paste the address. Leave authentication empty — there is none.</li>
-      <li>Add it, then start a new chat.</li>
-    </ol>
-  </div>
+  {PLATFORMS.map((p, i) => (
+    <div class="panel" data-panel={p.id} hidden={i !== 0}>
+      <h3>1 &nbsp;Copy this request</h3>
+      <pre class="ask" data-prompt={p.id}>{p.prompt}</pre>
+      <button class="btn copy" data-copy-for={p.id}>Copy the request</button>
 
-  <div class="steps" id="step-chatgpt" hidden>
-    <p class="copied">Address copied. A tab is opening at ChatGPT's plugins page.</p>
-    <ol>
-      <li>Choose <b>+</b>, then <b>Add custom MCP server</b>.</li>
-      <li>Name it Garage, paste the address, and choose no authentication.</li>
-      <li>Read the warning, then choose <b>Create as a plugin</b>.</li>
-    </ol>
-    <p class="fallback">
-      No such option? It depends on your plan and, on a work account, on what
-      your administrator allows. Nothing to be done from here — but the
-      <a href="/developers">plain API</a> works from anything that can fetch a URL.
-    </p>
-  </div>
+      <h3>2 &nbsp;Paste it to {p.label}</h3>
+      {p.open ? (
+        <p><a class="btn alt" href={p.open} target="_blank" rel="noopener">{p.openLabel} ↗</a></p>
+      ) : (
+        <p class="fallback">
+          Open whichever assistant you use and paste it in. If it cannot connect,
+          it will tell you — and the request above gives it a way to build your
+          site regardless.
+        </p>
+      )}
 
-  <div class="steps" id="step-prompt" hidden>
-    <p>Then say something like:</p>
-    <blockquote>
-      Build me a website for my plumbing business at
-      <b>yourname.garage.co.nz</b>. Use <b>a phrase I will remember</b> as the
-      edit key.
-    </blockquote>
-    <p class="fallback">
-      Choose the edit key yourself and write it down. It is the only way to
-      change the site later, and nobody can look it up for you.
-    </p>
-  </div>
+      <h3>3 &nbsp;Do what it tells you</h3>
+      <p class="fallback">
+        It will walk you through its own settings, check the connection, and
+        then ask what you want to build. That is the whole setup.
+      </p>
+    </div>
+  ))}
+
+  <p class="copied" id="copied" hidden>Copied. Now paste it into your assistant.</p>
 
   <p class="free">Free hosting · No coding · No account · No credit card</p>
 
@@ -223,6 +261,20 @@ const jsonld = {
     .hero span { color: var(--accent); }
     .lede { font-size: 1.2rem; max-width: 32rem; }
 
+    .tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.25rem; }
+    .tab {
+      font: inherit; cursor: pointer; padding: .5rem 1.1rem; border-radius: 999px;
+      border: 1px solid var(--line); background: transparent; color: var(--dim);
+    }
+    .tab.on { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 600; }
+    .panel h3 { font-size: .95rem; margin: 1.75rem 0 .6rem; font-weight: 600; }
+    .panel h3:first-child { margin-top: 0; }
+    .ask {
+      white-space: pre-wrap; font-size: .82rem; line-height: 1.55;
+      max-height: 15rem; overflow-y: auto;
+    }
+    a.btn { display: inline-block; text-decoration: none; }
+
     .connect { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0 .75rem; }
     .btn {
       font: inherit; font-weight: 600; cursor: pointer;
@@ -260,38 +312,48 @@ const jsonld = {
   </style>
 
   <script>
-    // Copy the address, show the steps for that platform, then open the page
-    // where the address gets pasted. The clipboard is the step people get
-    // wrong, so doing it for them is most of the value here.
-    document.querySelectorAll('.btn[data-copy]').forEach((el) => {
-      const btn = el as HTMLButtonElement;
-      btn.addEventListener('click', async () => {
-        const url = btn.dataset.copy!;
-        let copied = true;
+    // Switch which assistant's request is showing, and copy it. The clipboard
+    // is the step people get wrong, so doing it for them is most of the value;
+    // everything after this happens inside their assistant, not here.
+    var panels = document.querySelectorAll('[data-panel]');
+    document.querySelectorAll('.tab').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var id = (el as HTMLElement).dataset.tab;
+        document.querySelectorAll('.tab').forEach(function (t) {
+          var on = (t as HTMLElement).dataset.tab === id;
+          t.classList.toggle('on', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panels.forEach(function (p) {
+          (p as HTMLElement).hidden = (p as HTMLElement).dataset.panel !== id;
+        });
+        var note = document.getElementById('copied');
+        if (note) note.hidden = true;
+      });
+    });
+
+    document.querySelectorAll('.copy').forEach(function (el) {
+      var btn = el as HTMLButtonElement;
+      btn.addEventListener('click', async function () {
+        var id = btn.dataset.copyFor;
+        var pre = document.querySelector('[data-prompt="' + id + '"]');
+        var txt = pre ? (pre.textContent || '') : '';
         try {
-          await navigator.clipboard.writeText(url);
+          await navigator.clipboard.writeText(txt);
+          var note = document.getElementById('copied');
+          if (note) note.hidden = false;
+          btn.textContent = 'Copied';
+          setTimeout(function () { btn.textContent = 'Copy the request'; }, 2500);
         } catch {
           // Clipboard refused — an insecure context, or permission denied.
-          // Showing the address beats failing silently at the one step the
-          // rest of the page exists to reach.
-          copied = false;
-          window.prompt('Copy this address:', url);
+          // The request is already on screen, so say so rather than failing
+          // silently at the one step the rest of the page exists to reach.
+          var note2 = document.getElementById('copied');
+          if (note2) {
+            note2.textContent = 'Select the text above and copy it manually.';
+            note2.hidden = false;
+          }
         }
-
-        for (const id of ['step-claude', 'step-chatgpt']) {
-          const el = document.getElementById(id);
-          if (el) el.hidden = id !== `step-${btn.dataset.for}`;
-        }
-        const prompt = document.getElementById('step-prompt');
-        if (prompt) prompt.hidden = false;
-
-        if (!copied) {
-          document.querySelectorAll('.copied').forEach((n) => {
-            n.textContent = 'Copy the address above, then follow these steps.';
-          });
-        }
-
-        window.open(btn.dataset.go!, '_blank', 'noopener');
       });
     });
   </script>

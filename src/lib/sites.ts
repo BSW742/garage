@@ -52,6 +52,7 @@ export const RESERVED_SLUGS = new Set([
   'legal', 'abuse', 'security', 'pricing', 'garage', 'blog', 'site', 'sites',
   'page', 'pages', 'me', 'my', 'app', 'auth', 'billing', 'gallery',
   'developers', 'developer', 'discover', 'showcase', 'examples', 'start',
+  'connect', 'setup', 'install', 'onboarding', 'guide',
   // mail and directory infrastructure — the dangerous ones
   'www', 'mail', 'email', 'smtp', 'imap', 'pop', 'pop3', 'webmail', 'mx',
   'autodiscover', 'autoconfig', 'mta-sts', 'dkim', 'dmarc', 'spf', 'ns', 'ns1',
