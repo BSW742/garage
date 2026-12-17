@@ -11,6 +11,7 @@ import { LIMITS, SITE_STATUSES, ORIGIN } from './sites';
 import { ASSET_LIMITS } from './assets';
 import { PUBLISH_LIMITS } from './publish';
 import { SPIN_LIMITS, DEFAULT_PRIVACY_NOTE } from './spin';
+import { FEATURES } from './features';
 
 export interface ToolDef {
   name: string;
@@ -565,6 +566,88 @@ export const TOOLS: ToolDef[] = [
         delete_entries: { type: 'boolean', description: 'Destroy the promotion and every entry. Defaults to false, which only pauses it.' },
       },
       required: ['slug', 'edit_key'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_features',
+    title: 'What else Garage can do',
+    readOnly: true,
+    description:
+      'Everything Garage offers beyond pages, and \u2014 just as importantly \u2014 what it does not offer ' +
+      'yet. Each entry says whether it is built, what authentication it needs, which tools drive ' +
+      'it, and how to set it up.\n\n' +
+      'Read the availability field before you promise anything. "available" means the tools work ' +
+      'in production right now. "planned" means there is nothing to call and the entry carries an ' +
+      'empty tools array \u2014 offering one of those as though it works is the easiest way to ' +
+      'embarrass your user in front of their own customers.\n\n' +
+      'No edit_key needed; this is the catalogue, not a site.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'get_feature_setup',
+    title: 'How to turn one on',
+    readOnly: true,
+    description:
+      'Everything about one feature: what it does, whether it is built, what it needs, the exact ' +
+      'tools, and the setup steps. Call it before setting something up rather than guessing from ' +
+      'the name.\n\n' +
+      'If the feature is not built the response says so, and says what to do instead \u2014 usually ' +
+      'something smaller and honest, like a phone number rather than a form that goes nowhere.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feature: {
+          type: 'string',
+          enum: FEATURES.map((f) => f.key),
+          description: `Which one: ${FEATURES.map((f) => f.key).join(', ')}.`,
+        },
+      },
+      required: ['feature'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_site_features',
+    title: 'What this site has switched on',
+    readOnly: true,
+    description:
+      'Which features a particular site is using, with each status and when it was turned on, ' +
+      'alongside everything available that it is not using yet.\n\n' +
+      'Call it at the start of a conversation about an existing site, so you know what is already ' +
+      'running before offering to add anything. Public, like get_site: it reports that a prize ' +
+      'wheel exists, never who entered it.',
+    inputSchema: {
+      type: 'object',
+      properties: { slug: { type: 'string', description: 'The site slug.' } },
+      required: ['slug'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'recommend_features',
+    title: 'What would suit this business',
+    readOnly: true,
+    description:
+      'Given a site, suggests features that fit the kind of business it appears to be, skipping ' +
+      'anything already on. Deliberately cautious: it will not suggest a prize wheel for a ' +
+      'hospital, a clinic, a law firm or a funeral director, because a promotion on the wrong ' +
+      'website costs that business more than a missed opportunity costs us.\n\n' +
+      'The moment to use this is after the site is built and your user is pleased with it. Say ' +
+      'what each suggestion does in one sentence and let them choose. Do not set anything up ' +
+      'without being asked.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slug: { type: 'string', description: 'The site slug.' },
+        about: {
+          type: 'string',
+          description:
+            'Optional context about the business in your user\'s own words. Improves the match ' +
+            'when the title alone is ambiguous \u2014 "Hamilton Chambers" could be a law firm or a venue.',
+        },
+      },
+      required: ['slug'],
       additionalProperties: false,
     },
   },

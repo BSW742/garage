@@ -73,6 +73,22 @@ there and it shows up everywhere at once.
    created it; a phrase the user picked lets them edit the site next month from
    a different chat with a different agent. Tools must keep pushing agents to
    ask for one.
+
+   **Making and publishing a website never requires an account, and never
+   will.** That is the competitive advantage and it is not negotiable: a login
+   screen in front of `create_site` would end the product. The edit_key alone
+   remains sufficient for every page, asset and version operation.
+
+   What the edit_key is *not* sufficient for is running a business. A
+   passphrase gets read aloud into chat windows and pasted into shared
+   documents; it is the right credential for "put a page here" and the wrong
+   one for "show me my customers' email addresses" or "refund this order". So
+   there is a second, higher level — a verified email bound to the site — and
+   it appears only when somebody first switches on a business feature. It is
+   opt-in, it arrives at the moment it is wanted, and it is never required to
+   have a website. An edit_key can never claim, transfer or recover ownership;
+   see `requireOwner` in `src/lib/accounts.ts`, which fails closed on an
+   unclaimed site rather than falling back to the passphrase.
 8. **Keys are stored only as `sha256("garage.co.nz:<slug>:<key>")`.** There is no
    reset, no recovery and no lookup. Every surface says so plainly rather than
    implying a support channel exists. `seed.sql` carries hashes, not keys.
@@ -149,6 +165,20 @@ there and it shows up everywhere at once.
 21. **Decode the path yourself.** Reading `url.pathname` in middleware gives
     you the percent-encoded form. Astro used to decode route params for us;
     forgetting it turns `/About%20Us` into `about-20us` and loses the page.
+
+## Business features
+
+`src/lib/features.ts` is the registry and the only place that decides what
+Garage claims to do. One rule governs it: `availability` is the deployment
+truth, not the roadmap. `available` means the tools work in production now;
+anything else is `planned` and carries an empty tools array. The temptation
+when a feature is half-built is to flip it early so a demo reads better — the
+test for flipping one is whether a stranger's agent could complete the setup
+instructions today, unaided.
+
+Spin to Win predates `site_features`, so `effectiveFeatures` reports a live
+campaign as enabled whether or not a bookkeeping row exists. Reporting it off
+because of a missing row would be a lie about a running site.
 
 ## Stack
 

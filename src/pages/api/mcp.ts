@@ -15,6 +15,8 @@ import { previewSite, restoreVersion, setPages } from '../../lib/publish';
 import {
   campaignStats, configureCampaign, createCampaign, disableCampaign, listEntries, spinSnippet,
 } from '../../lib/spin';
+import { FEATURES, FEATURE_BY_KEY, describeFeature, nextSteps, recommendFor } from '../../lib/features';
+import { effectiveFeatures } from '../../lib/accounts';
 import { SERVER_INSTRUCTIONS, TOOLS, TOOL_BY_NAME } from '../../lib/mcp-tools';
 
 // The revisions we can speak. We answer with the client's if we know it, and
@@ -72,6 +74,7 @@ async function runTool(db: D1Database, media: R2Bucket | undefined, name: string
           : 'Your user chose this key. It is stored only as a hash, so there is no reset and no ' +
             'recovery. Confirm it back to them and tell them it is the only way to change the site.',
         next: `The address is live but empty. Call set_page with slug "${site.slug}", path "/" and the HTML of a real front page, then give your user ${site.url}.`,
+        ...nextSteps(new Set(), `${site.title} ${site.description ?? ''}`),
       });
     }
 
@@ -96,7 +99,15 @@ async function runTool(db: D1Database, media: R2Bucket | undefined, name: string
           true,
         );
       }
-      return toolText(found);
+      const on = await effectiveFeatures(db, found.site.slug);
+      return toolText({
+        ...found,
+        features_enabled: on.map((e) => ({ feature: e.feature, status: e.status })),
+        ...nextSteps(
+          new Set(on.map((e) => e.feature)),
+          `${found.site.title} ${found.site.description ?? ''} ${found.pages.map((p) => p.title).join(' ')}`,
+        ),
+      });
     }
 
     case 'get_page': {
@@ -174,6 +185,71 @@ async function runTool(db: D1Database, media: R2Bucket | undefined, name: string
     case 'restore_version':
       return toolText(await restoreVersion(db, args));
 
+    case 'list_features':
+      return toolText({
+        count: FEATURES.length,
+        features: FEATURES.map((f) => describeFeature(f)),
+        note:
+          'Check availability on each one. "planned" means it does not exist yet and has no tools ' +
+          'to call — tell your user it is coming rather than building something that looks like it.',
+      });
+
+    case 'get_feature_setup': {
+      const f = FEATURE_BY_KEY.get(String(args.feature));
+      if (!f) {
+        return toolText(
+          { error: `No feature called ${JSON.stringify(args.feature)}.`, available: FEATURES.map((x) => x.key) },
+          true,
+        );
+      }
+      return toolText(describeFeature(f));
+    }
+
+    case 'get_site_features': {
+      const found = await getSite(db, args);
+      if (!found) {
+        return toolText(
+          { error: `No site at ${String(args.slug)}.garage.co.nz.`, hint: 'create_site claims the name.' },
+          true,
+        );
+      }
+      const on = await effectiveFeatures(db, found.site.slug);
+      const byKey = new Map(on.map((e) => [e.feature, e]));
+      return toolText({
+        slug: found.site.slug,
+        enabled: on.map((e) => ({ feature: e.feature, status: e.status, enabled_at: e.enabled_at })),
+        all: FEATURES.map((f) => describeFeature(f, byKey.get(f.key) ?? null)),
+      });
+    }
+
+    case 'recommend_features': {
+      const found = await getSite(db, args);
+      if (!found) {
+        return toolText(
+          { error: `No site at ${String(args.slug)}.garage.co.nz.`, hint: 'create_site claims the name.' },
+          true,
+        );
+      }
+      const on = await effectiveFeatures(db, found.site.slug);
+      const text = [
+        found.site.title,
+        found.site.description ?? '',
+        typeof args.about === 'string' ? args.about : '',
+        found.pages.map((p) => p.title).join(' '),
+      ].join(' ');
+
+      const recs = recommendFor(text, new Set(on.map((e) => e.feature)));
+      return toolText({
+        slug: found.site.slug,
+        recommendations: recs,
+        note: recs.length
+          ? 'Offer these once your user is happy with the site. Anything marked "planned" is not ' +
+            'built — mention it as coming, never as available.'
+          : 'Nothing worth suggesting for this one. That is a real answer: a prize wheel on a ' +
+            'hospital or a law firm would be worse than no suggestion at all.',
+      });
+    }
+
     case 'create_spin_to_win': {
       const site = await authorise(db, args.slug, args.edit_key);
       const campaign = await createCampaign(db, site.slug, args);
@@ -233,17 +309,16 @@ async function handleMessage(db: D1Database, media: R2Bucket | undefined, msg: a
       const asked = params?.protocolVersion;
       return rpcResult(id, {
         protocolVersion: SUPPORTED.includes(asked) ? asked : NEWEST,
-        // listChanged was false here, and that was a promise we broke twice.
-        // It says "this list will never change"; clients cache on that basis
-        // and never ask again. We then shipped five asset tools and five prize
-        // wheel tools, and every client connected before those kept serving a
-        // stale list — the tools were live and invisible for weeks.
+        // listChanged declares that this server SENDS
+        // notifications/tools/list_changed. It does not, and cannot: the
+        // transport is stateless, so there is no open channel to push one
+        // down. It stays false, because advertising a capability we do not
+        // implement is worse than the problem it was reached for.
         //
-        // The transport is stateless, so there is no channel to push a
-        // notifications/tools/list_changed down. Declaring true is still the
-        // honest half of the truth — the list does change — and the
-        // instructions below say what a client must do about it.
-        capabilities: { tools: { listChanged: true } },
+        // The problem is real though — the tool list has grown twice and
+        // clients cache it at connect time — so it is stated in words below,
+        // where it is true, rather than in a flag where it would not be.
+        capabilities: { tools: { listChanged: false } },
         serverInfo: {
           name: 'garage.co.nz',
           title: `Garage — websites agents build (${TOOLS.length} tools)`,
