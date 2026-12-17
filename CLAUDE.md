@@ -25,6 +25,10 @@ operating the platform, because the platform has no UI to operate.
    `get_spin_to_win_entries`, `get_spin_to_win_stats`, `disable_spin_to_win`.
 2. **Plain JSON** — `/api/sites`, `/api/sites/{slug}`,
    `/api/sites/{slug}/pages`. For agents that can only fetch a URL.
+   Three more serve the marketing pages rather than agents: `/api/rebuild`
+   takes the website address the homepage asks for, `/api/waitlist` is the
+   custom-domain list, and `/api/events` is the counter. None of them touch
+   `sites.ts`.
 3. **HTML** — every site is its own hostname, `<slug>.garage.co.nz`, routed by
    `src/middleware.ts` and served by `src/lib/serve.ts`.
    `src/pages/[...path].ts` is now only the permanent redirect from the old
@@ -166,9 +170,19 @@ npm run dev                      # astro dev on :4500, D1 via platformProxy
 npm run preview                  # build + the real workerd runtime
 npm run db:local                 # apply schema.sql locally
 npm run seed:local               # two invented sites, so the gallery is not empty
+npx wrangler d1 execute garage-db --local --file=./migrations/000N_x.sql
 npm run deploy                   # build + wrangler deploy
+npm test                         # runs the homepage's own JavaScript
 npx wrangler deploy -c wrangler.staging.toml   # a separate worker, own URL
 ```
+
+**`npm test` is the one that matters and it is not optional.** Everything else
+here reads served HTML, which a runtime error in a page script sails straight
+past: the markup is perfect and the page is simply dead. A renamed variable
+left a ReferenceError in the hero and shipped twice before anybody noticed a
+black rectangle. `test/home.test.mjs` pulls the script out of the live page,
+runs it against a stubbed DOM and fetch, and asserts a usable request comes
+out. It takes a `BASE`, so point it at production after deploying.
 
 **Staging.** `wrangler.staging.toml` is a second Worker with no routes, sharing
 production's D1 and R2. It would answer on `garage-staging.ben-6a6.workers.dev`

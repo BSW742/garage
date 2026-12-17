@@ -2,14 +2,25 @@
 
 Websites that agents build in conversation.
 
-A person says what they want, an agent writes the HTML, and it is live at
+A person hands over the address of the website they already have. Their
+assistant reads it, rebuilds it properly, and it is live at
 `<name>.garage.co.nz` seconds later. No account, no API key, no DNS, no
 hosting provider, no deploy step.
 
+The homepage asks for one thing, because the hardest sentence in the whole
+process is describing your own business to an empty chat box — and almost
+every site built here so far was a rebuild of one that already existed.
+
 ```
-Build me a one-page site for my coffee cart at bens-coffee-cart.garage.co.nz.
-Dark, a bit scruffy, hours and a map. Edit key is "flat white tuesday".
+Show us your website.   [ yourbusiness.co.nz ]  [ Rebuild it ]
 ```
+
+`POST /api/rebuild` records the address and writes back the request to paste
+into ChatGPT or Claude, with their domain and target hostname already in it.
+Garage never fetches the site itself — the assistant does the reading.
+
+Building from nothing still works exactly as it did; it is simply not what the
+front page leads with.
 
 ## Connect an agent
 
