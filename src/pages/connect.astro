@@ -91,6 +91,19 @@ const instruction =
     can build a website here without MCP at all.
   </p>
 
+  <h2>If tools are missing</h2>
+  <p>
+    Garage adds tools over time and the connection is stateless, so a client
+    that cached the list when it was first added will keep serving that old
+    list. There is nothing to fix on the Garage side.
+  </p>
+  <p class="meta">
+    Call <code>tools/list</code> at the start of a session rather than trusting
+    a cached copy. If the list still looks short, remove the connector and add
+    it again — that is the whole fix. The number of tools currently available is
+    in the server's own title on connect.
+  </p>
+
   <h2>Checking it worked</h2>
   <p>
     Call <code>get_site</code> with slug <code>raglan</code>. It is a real site,

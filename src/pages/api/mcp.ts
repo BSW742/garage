@@ -233,9 +233,29 @@ async function handleMessage(db: D1Database, media: R2Bucket | undefined, msg: a
       const asked = params?.protocolVersion;
       return rpcResult(id, {
         protocolVersion: SUPPORTED.includes(asked) ? asked : NEWEST,
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'garage.co.nz', title: 'Garage — websites agents build', version: '3.0.0' },
-        instructions: SERVER_INSTRUCTIONS,
+        // listChanged was false here, and that was a promise we broke twice.
+        // It says "this list will never change"; clients cache on that basis
+        // and never ask again. We then shipped five asset tools and five prize
+        // wheel tools, and every client connected before those kept serving a
+        // stale list — the tools were live and invisible for weeks.
+        //
+        // The transport is stateless, so there is no channel to push a
+        // notifications/tools/list_changed down. Declaring true is still the
+        // honest half of the truth — the list does change — and the
+        // instructions below say what a client must do about it.
+        capabilities: { tools: { listChanged: true } },
+        serverInfo: {
+          name: 'garage.co.nz',
+          title: `Garage — websites agents build (${TOOLS.length} tools)`,
+          version: '3.1.0',
+        },
+        instructions:
+          `This server currently offers ${TOOLS.length} tools: ${TOOLS.map((t) => t.name).join(', ')}.\n\n` +
+          'It is stateless and the tool list grows, so call tools/list at the start of every session ' +
+          'rather than trusting a list cached when the connector was first added. If a tool named ' +
+          'here is missing from your list, your client is holding an old copy — the fix is to remove ' +
+          'and re-add the connector.\n\n' +
+          SERVER_INSTRUCTIONS,
       });
     }
 
