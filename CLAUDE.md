@@ -166,6 +166,29 @@ there and it shows up everywhere at once.
     you the percent-encoded form. Astro used to decode route params for us;
     forgetting it turns `/About%20Us` into `about-20us` and loses the page.
 
+## Two origins, two credentials
+
+`admin.garage.co.nz` is a **separate Worker** (`admin/`), not a route on the
+main one. That is structural rather than stylistic: the main Worker serves
+agent-authored HTML and JavaScript on every `*.garage.co.nz` hostname, so if
+administration lived there, "never serve tenant content on the admin origin"
+would be a rule somebody has to keep remembering. Here the admin Worker has no
+tenant-serving code in it at all — it cannot serve a customer's page because it
+does not know how. The route `admin.garage.co.nz/*` beats the main Worker's
+`*.garage.co.nz/*` on specificity, and `admin` is in `RESERVED_SLUGS` so a
+fall-through 404s rather than doing something strange.
+
+Three independent things keep a tenant out of a signed-in session, so that one
+mistake is not enough: the `__Host-` cookie prefix, which the browser refuses
+to scope to a parent domain; an Origin/Referer check on every mutating request;
+and a CSP of `default-src 'none'` with no script source at all.
+
+Sign-in is a six-digit code to an email address — no password, no provider, no
+third party, all in D1. `src/lib/auth.ts` lists the six properties that make a
+six-digit code safe (random, hashed, single-use, expiring, attempt-limited,
+rate-limited, constant-time compared). Remove any one and the rest stop
+mattering, which is why they are written down rather than assumed.
+
 ## Business features
 
 `src/lib/features.ts` is the registry and the only place that decides what

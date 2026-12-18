@@ -1,0 +1,37 @@
+# The administration Worker.
+#
+# A second Worker, not a route on the first, and that is the whole point. The
+# main Worker serves tenant-authored HTML and JavaScript on every
+# *.garage.co.nz hostname. If administration lived there too, "never serve
+# tenant content on the admin origin" would be a rule somebody has to keep
+# remembering — one routing mistake away from a tenant page running on the
+# same origin as a signed-in session.
+#
+# Here it is structural. This Worker has no tenant-serving code in it at all.
+# It cannot serve a customer's page because it does not know how.
+#
+# Deploy:  npx wrangler deploy -c admin/wrangler.toml
+
+name = "garage-admin"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "garage-db"
+database_id = "e6d7164f-47c7-4d1a-b7a9-53fc8b733133"
+
+# One hostname, and nothing else. No wildcard, so this Worker can never be
+# reached on a tenant address.
+[[routes]]
+pattern = "admin.garage.co.nz/*"
+zone_name = "garage.co.nz"
+
+# Outbound mail for the sign-in codes. Cloudflare's own binding rather than a
+# third-party service — on Workers Free it reaches verified destination
+# addresses only; arbitrary recipients need Workers Paid with an onboarded
+# sending domain. See the note in src/index.ts.
+# [[send_email]]
+# name = "MAIL"
