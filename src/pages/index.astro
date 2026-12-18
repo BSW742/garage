@@ -71,28 +71,52 @@
   .who u { text-decoration: none; border-bottom: 3px solid var(--orange); padding-bottom: 2px; }
   .lock { text-align: right; color: var(--dim); font-size: .95rem; white-space: nowrap; }
 
-  .split { display: grid; grid-template-columns: 320px 1fr; min-height: 640px; }
+  .split { display: grid; grid-template-columns: 370px 1fr; min-height: 640px; }
   @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
 
-  /* ---- left: the conversation ---- */
-  .chat { border-right: 3px solid var(--line); padding: 1.2rem; display: flex; flex-direction: column; }
-  @media (max-width: 860px) { .chat { border-right: 0; border-bottom: 3px solid var(--line); } }
-  .who-ai { display: flex; align-items: center; gap: .55rem; font-size: 1.15rem; margin-bottom: 1.2rem; }
-  .who-ai svg { width: 26px; height: 26px; }
-  .log { flex: 1; display: flex; flex-direction: column; gap: .8rem; }
-  .said {
-    align-self: flex-start; max-width: 95%;
-    border: 2.5px solid var(--line); border-radius: 18px 18px 18px 4px;
-    padding: .6rem .85rem; background: var(--paper); font-size: .98rem;
+  /* ---- left: ChatGPT, as it actually looks ----
+     Deliberately NOT hand-drawn. The sketch style is Garage's own chrome and
+     the site being built; the assistant is the one thing on this page that is
+     a real product somebody recognises, so drawing it in pen would make it
+     read as a cartoon of ChatGPT rather than as ChatGPT. */
+  .gpt {
+    border-right: 3px solid var(--line); background: #fff;
+    display: flex; flex-direction: column; padding: .9rem 1rem 1rem;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   }
-  .done { display: flex; gap: .5rem; align-items: flex-start; color: var(--ink); font-size: .98rem; }
-  .done .sp { color: var(--orange); font-size: 1.2rem; line-height: 1; }
-  .turn { margin-top: 1.5rem; }
-  .turn b { font-size: 1.15rem; display: block; margin-bottom: .55rem; }
-  .ask { display: flex; align-items: center; gap: .4rem; border: 2.5px solid var(--line); border-radius: 22px 8px 22px 8px; padding: .15rem .3rem .15rem .9rem; }
-  .ask input { flex: 1; border: 0; outline: none; background: none; font: inherit; font-size: .98rem; padding: .55rem 0; color: var(--ink); }
-  .ask input::placeholder { color: var(--dim); }
-  .ask button { border: 0; background: none; cursor: pointer; font-size: 1.5rem; color: var(--orange); line-height: 1; padding: .2rem .5rem; }
+  @media (max-width: 860px) { .gpt { border-right: 0; border-bottom: 3px solid var(--line); } }
+  .gpt-top { display: flex; justify-content: space-between; color: #2d2d2d; }
+  .gpt-top svg { width: 22px; height: 22px; }
+
+  .thread { flex: 1; display: flex; flex-direction: column; gap: 1.1rem; padding: 1.6rem .1rem 1rem; overflow-y: auto; }
+  .mine {
+    align-self: flex-end; max-width: 85%; background: #f4f4f4; color: #0d0d0d;
+    border-radius: 20px; padding: .6rem .9rem; font-size: .95rem; line-height: 1.45;
+  }
+  .theirs { align-self: stretch; color: #0d0d0d; font-size: .95rem; line-height: 1.5; }
+
+  .composer {
+    border: 1px solid #e3e3e3; border-radius: 26px; background: #fff;
+    box-shadow: 0 2px 10px rgba(0,0,0,.05); padding: .75rem .6rem .6rem 1rem;
+  }
+  .composer input {
+    width: 100%; border: 0; outline: none; background: none; font: inherit;
+    font-size: 1rem; color: #0d0d0d; padding: .3rem 0 1.5rem;
+  }
+  .composer input::placeholder { color: #9b9b9b; }
+  .crow { display: flex; align-items: center; gap: .6rem; }
+  .plus {
+    border: 0; background: none; cursor: pointer; font-size: 1.5rem; line-height: 1;
+    color: #2d2d2d; padding: 0 .2rem; font-family: inherit;
+  }
+  .model { flex: 1; text-align: center; font-size: .9rem; color: #0d0d0d; white-space: nowrap; }
+  .model span { color: #8f8f8f; }
+  .mic { width: 20px; height: 20px; color: #2d2d2d; flex-shrink: 0; }
+  .voice {
+    width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--orange);
+    display: grid; place-items: center; cursor: pointer; flex-shrink: 0; padding: 0;
+  }
+  .voice svg { width: 20px; height: 20px; }
 
   /* ---- right: the stage ---- */
   .stage { padding: 1.1rem 1.4rem 1.8rem; }
@@ -182,24 +206,37 @@
 
   <div class="split">
     <!-- the conversation -->
-    <aside class="chat">
-      <div class="who-ai">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
-        <span>ChatGPT</span>
+    <aside class="gpt">
+      <div class="gpt-top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>
+        </svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M3 12h18M7.5 12c0 2 1.3 3.2 3 3.2S13 14 13 12M11 12c0 2 1.3 3.2 3 3.2s2.5-1.2 2.5-3.2"/>
+          <path d="M6 12l1.6-4.4a2 2 0 0 1 1.9-1.3h5a2 2 0 0 1 1.9 1.3L18 12"/>
+        </svg>
       </div>
 
-      <div class="log" id="log">
-        <div class="said">Make it easy for families to find their local team.</div>
-        <div class="done"><span class="sp">&#10022;</span><span>Done. Try choosing a state &rarr;</span></div>
+      <div class="thread" id="log">
+        <div class="mine">Make it easy for families to find their local team.</div>
+        <div class="theirs">Done. Try choosing a state &rarr;</div>
       </div>
 
-      <div class="turn">
-        <b>Your turn</b>
-        <form class="ask" id="ask">
-          <input id="say" placeholder="What would you change?" autocomplete="off" />
-          <button type="submit" aria-label="Send">&#10148;</button>
-        </form>
-      </div>
+      <form class="composer" id="ask">
+        <input id="say" placeholder="Ask ChatGPT" autocomplete="off" />
+        <div class="crow">
+          <button type="button" class="plus" aria-label="Add">+</button>
+          <span class="model">6.3 Astra <span>Medium</span></span>
+          <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>
+          </svg>
+          <button type="submit" class="voice" aria-label="Send">
+            <svg viewBox="0 0 24 24" stroke="#fff" stroke-width="2" stroke-linecap="round">
+              <path d="M8 9v6M12 6v12M16 9v6"/>
+            </svg>
+          </button>
+        </div>
+      </form>
     </aside>
 
     <!-- the site -->
@@ -300,15 +337,14 @@
 
     function addSaid(text) {
       const el = document.createElement('div');
-      el.className = 'said';
+      el.className = 'mine';
       el.textContent = text;
       log.appendChild(el);
     }
     function addDone(text) {
       const el = document.createElement('div');
-      el.className = 'done';
-      el.innerHTML = '<span class="sp">&#10022;</span><span></span>';
-      el.lastChild.textContent = text;
+      el.className = 'theirs';
+      el.textContent = text;
       log.appendChild(el);
     }
 
@@ -325,8 +361,8 @@
       show('after');
       next = 0;
       log.innerHTML =
-        '<div class="said">Make it easy for families to find their local team.</div>' +
-        '<div class="done"><span class="sp">&#10022;</span><span>Done. Try choosing a state &rarr;</span></div>';
+        '<div class="mine">Make it easy for families to find their local team.</div>' +
+        '<div class="theirs">Done. Try choosing a state &rarr;</div>';
     });
 
     ask.addEventListener('submit', (e) => {
