@@ -52,7 +52,7 @@ export const RESERVED_SLUGS = new Set([
   'legal', 'abuse', 'security', 'pricing', 'garage', 'blog', 'site', 'sites',
   'page', 'pages', 'me', 'my', 'app', 'auth', 'billing', 'gallery',
   'developers', 'developer', 'discover', 'showcase', 'examples', 'start',
-  'connect', 'setup', 'install', 'onboarding', 'guide',
+  'connect', 'setup', 'install', 'onboarding', 'guide', 'demo', 'classic',
   // The trade landing pages, and the trades they might grow into.
   'plumbers', 'plumber', 'cafes', 'cafe', 'physio', 'physios', 'builders',
   'builder', 'electricians', 'electrician', 'clinics', 'clinic', 'tradies',

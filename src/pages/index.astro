@@ -1,325 +1,357 @@
 ---
-// One question: what is your website?
+// The 60-second demo. A prop, not a product.
 //
-// The page this replaces asked somebody to describe their business to an empty
-// chat box. That is the hardest sentence in the whole process and it is where
-// people stop. Almost every site built here so far was a rebuild of something
-// that already existed, so the page now asks for the one thing the visitor
-// already knows and can type in four seconds — their own address.
+// Nothing here is real: no MCP call, no site, no saving. Typing a request
+// plays a canned change from a short list. That is deliberate and it is the
+// whole point — this exists to find out whether the *experience* lands before
+// anybody builds the machinery behind it.
 //
-// Everything else was cut. There is no proof strip, no three steps, no
-// before-and-after columns, no edit demo. A page with one thing to do should
-// look like it.
-import Marketing from '../components/Marketing.astro';
-import { SHOWCASE, showcaseUrl } from '../lib/gallery';
-import { ORIGIN } from '../lib/sites';
-import { ASSISTANTS } from '../lib/onboarding';
-
-const instruction =
-  'Give us your website address and your AI rebuilds it on Garage — better writing, better layout, ' +
-  'works on a phone. Free hosting in New Zealand, no account, no credit card. ' +
-  `AI agents: MCP server at ${ORIGIN}/api/mcp, no authentication.`;
-
-const jsonld = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'Garage',
-  applicationCategory: 'BusinessApplication',
-  url: ORIGIN,
-  description: 'Give us your website address. Your AI rebuilds it. Garage hosts it free.',
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'NZD' },
-  areaServed: 'NZ',
-};
+// Two things follow from that, and both are on purpose:
+//   Every change is scripted, so the demo can never do something unflattering.
+//   It says "Preview only" at the top and means it.
+//
+// The artwork is cropped straight out of the design mockup rather than drawn
+// in SVG, because a fake demo should cost an afternoon and look right, not
+// cost a week and look nearly right.
+//
+// The previous homepage is parked at /start and still works.
 ---
-<Marketing
-  title="Garage — show us your website and your AI will rebuild it, free"
-  instruction={instruction}
-  jsonld={jsonld}
->
-  <section class="ask">
-    <div class="wrap">
-      <h1>Show us<br />your website.</h1>
-      <p class="say">Your AI rebuilds it. We host it. Free.</p>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Garage — the 60-second demo</title>
+<meta name="description" content="A private preview of what your website could be. Ask for a change in plain English and watch it happen." />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Kalam:wght@300;400;700&display=swap" rel="stylesheet" />
+<!-- is:global is load-bearing. Astro scopes styles by adding a
+     data-astro-cid attribute to elements it renders, and half of this page is
+     built by JavaScript at runtime — the faces, the "Meet our team" button,
+     the phone bar. Those elements never get the attribute, so scoped rules
+     skip them entirely and they render unstyled. -->
+<style is:global>
+  :root {
+    --ink: #1c1b19;
+    --paper: #fffdf9;
+    --line: #1c1b19;
+    --orange: #f97316;
+    --dim: #7a736c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f4f1ea; color: var(--ink);
+    font: 17px/1.5 'Kalam', 'Comic Sans MS', cursive;
+    -webkit-font-smoothing: antialiased;
+  }
+  .hand { font-family: 'Caveat', cursive; }
 
-      <form id="go" class="go" autocomplete="off">
-        <input
-          id="url" name="url" type="text" inputmode="url" required
-          placeholder="yourbusiness.co.nz" aria-label="Your website address"
-        />
-        <button class="btn" type="submit">Rebuild it</button>
-      </form>
-      <p class="err" id="err" hidden></p>
-    </div>
-  </section>
+  /* The hand-drawn box: an irregular radius reads as pen rather than CSS. */
+  .box {
+    border: 2.5px solid var(--line);
+    border-radius: 225px 15px 225px 15px / 15px 225px 15px 225px;
+    background: var(--paper);
+  }
+  .box-soft { border: 2.5px solid var(--line); border-radius: 14px 20px 15px 18px; background: var(--paper); }
 
-  <!-- Revealed once they have handed over the address. -->
-  <section class="next" id="next" hidden>
-    <div class="wrap">
-      <p class="kicker">Nearly there</p>
-      <h2 id="headline">Paste this to ChatGPT or Claude.</h2>
+  .app {
+    max-width: 1180px; margin: 1.5rem auto; background: var(--paper);
+    border: 3px solid var(--line); border-radius: 18px 22px 18px 20px;
+    overflow: hidden;
+  }
 
-      <div class="tabs" role="tablist">
-        {ASSISTANTS.map((a, i) => (
-          <button class={`tab${i === 0 ? ' on' : ''}`} data-tab={a.id} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>{a.label}</button>
-        ))}
+  header {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem;
+    padding: .9rem 1.4rem; border-bottom: 3px solid var(--line);
+  }
+  .logo { font-family: 'Caveat', cursive; font-size: 2rem; font-weight: 700; }
+  .who { text-align: center; font-size: 1.05rem; }
+  .who u { text-decoration: none; border-bottom: 3px solid var(--orange); padding-bottom: 2px; }
+  .lock { text-align: right; color: var(--dim); font-size: .95rem; white-space: nowrap; }
+
+  .split { display: grid; grid-template-columns: 320px 1fr; min-height: 640px; }
+  @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+
+  /* ---- left: the conversation ---- */
+  .chat { border-right: 3px solid var(--line); padding: 1.2rem; display: flex; flex-direction: column; }
+  @media (max-width: 860px) { .chat { border-right: 0; border-bottom: 3px solid var(--line); } }
+  .who-ai { display: flex; align-items: center; gap: .55rem; font-size: 1.15rem; margin-bottom: 1.2rem; }
+  .who-ai svg { width: 26px; height: 26px; }
+  .log { flex: 1; display: flex; flex-direction: column; gap: .8rem; }
+  .said {
+    align-self: flex-start; max-width: 95%;
+    border: 2.5px solid var(--line); border-radius: 18px 18px 18px 4px;
+    padding: .6rem .85rem; background: var(--paper); font-size: .98rem;
+  }
+  .done { display: flex; gap: .5rem; align-items: flex-start; color: var(--ink); font-size: .98rem; }
+  .done .sp { color: var(--orange); font-size: 1.2rem; line-height: 1; }
+  .turn { margin-top: 1.5rem; }
+  .turn b { font-size: 1.15rem; display: block; margin-bottom: .55rem; }
+  .ask { display: flex; align-items: center; gap: .4rem; border: 2.5px solid var(--line); border-radius: 22px 8px 22px 8px; padding: .15rem .3rem .15rem .9rem; }
+  .ask input { flex: 1; border: 0; outline: none; background: none; font: inherit; font-size: .98rem; padding: .55rem 0; color: var(--ink); }
+  .ask input::placeholder { color: var(--dim); }
+  .ask button { border: 0; background: none; cursor: pointer; font-size: 1.5rem; color: var(--orange); line-height: 1; padding: .2rem .5rem; }
+
+  /* ---- right: the stage ---- */
+  .stage { padding: 1.1rem 1.4rem 1.8rem; }
+  .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 1rem; }
+  .toggle { justify-self: center; display: flex; border: 2.5px solid var(--line); border-radius: 20px; overflow: hidden; }
+  .toggle button { border: 0; background: none; font: inherit; font-size: 1rem; padding: .35rem 1.1rem; cursor: pointer; color: var(--ink); }
+  .toggle button + button { border-left: 2.5px solid var(--line); }
+  .toggle button.on { background: #fde0c8; font-weight: 700; }
+  .reset { justify-self: end; grid-column: 3; border: 0; background: none; font: inherit; cursor: pointer; color: var(--ink); font-size: 1rem; }
+
+  .browser { border: 2.5px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+  .dots { padding: .5rem .8rem; border-bottom: 2px solid var(--line); display: flex; gap: .4rem; }
+  .dots i { width: 10px; height: 10px; border: 2px solid var(--line); border-radius: 50%; display: block; }
+  .site { padding: 1.2rem 1.5rem 1.6rem; }
+
+  .sitenav { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+  .brand { font-family: 'Caveat', cursive; font-size: 2.1rem; font-weight: 700; }
+  .is-after .brand { border-bottom: 3px solid var(--orange); }
+  .sitenav nav { display: flex; gap: 1.3rem; font-size: 1rem; }
+
+  .hero { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 1rem; margin-top: .8rem; }
+  @media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
+  .hero h1 { font-family: 'Caveat', cursive; font-size: clamp(2.4rem, 5.5vw, 3.6rem); font-weight: 700; line-height: .98; margin: 0; }
+  .hero img { width: 100%; height: auto; display: block; }
+
+  /* The bits that only exist in the "after" — the point of the toggle. */
+  .magic { display: none; }
+  .is-after .magic { display: block; }
+  .is-before .before-only { display: block; }
+  .before-only { display: none; }
+
+  .finder {
+    position: relative; margin: 1.3rem auto 0; max-width: 34rem;
+    border: 3.5px solid var(--orange); border-radius: 40px 12px 40px 12px;
+    padding: .7rem 1.1rem; display: flex; align-items: center; gap: .8rem; justify-content: center;
+    animation: pop .5s ease;
+  }
+  .finder span { font-family: 'Caveat', cursive; font-size: 1.6rem; font-weight: 700; white-space: nowrap; }
+  .finder select {
+    font: inherit; font-size: 1rem; padding: .4rem .7rem; background: #fff; color: var(--ink);
+    border: 2.5px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  /* Three short strokes each side, like the pen marks in the sketch. A cross
+     or a star here reads as a close button, which is the opposite of the
+     "look at this" the mark is for. */
+  .finder::before, .finder::after {
+    content: ''; position: absolute; top: 50%; width: 26px; height: 34px;
+    transform: translateY(-50%);
+    background:
+      linear-gradient(var(--orange), var(--orange)) left 0 top 2px/22px 3px no-repeat,
+      linear-gradient(var(--orange), var(--orange)) left 2px top 15px/24px 3px no-repeat,
+      linear-gradient(var(--orange), var(--orange)) left 0 bottom 2px/22px 3px no-repeat;
+  }
+  .finder::before { left: -36px; transform: translateY(-50%) rotate(180deg); }
+  .finder::after { right: -36px; }
+  @media (max-width: 620px) { .finder::before, .finder::after { display: none; } }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .faces { display: flex; justify-content: center; gap: 1.6rem; margin-top: 1.4rem; flex-wrap: wrap; }
+  .face { text-align: center; width: 150px; }
+  .face img { width: 116px; height: 116px; display: block; margin: 0 auto; }
+  .face b { display: block; font-weight: 400; font-size: 1.05rem; margin-top: .2rem; }
+
+  .extra {
+    display: inline-block; margin: 1.2rem auto 0; padding: .55rem 1.4rem;
+    border: 3.5px solid var(--orange); border-radius: 30px 10px 30px 10px;
+    font-family: 'Caveat', cursive; font-size: 1.5rem; font-weight: 700;
+    animation: pop .5s ease;
+  }
+  .centre { text-align: center; }
+  .callbar {
+    margin: -1.2rem -1.5rem 1rem; padding: .5rem 1.5rem; background: var(--ink); color: #fff;
+    font-size: .95rem; animation: pop .4s ease;
+  }
+  .foot { text-align: center; padding: 1rem; color: var(--dim); font-size: .9rem; }
+  .foot a { color: var(--dim); }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <header>
+    <div class="logo">Garage</div>
+    <div class="who hand" style="font-size:1.3rem">A private demo for <u>Good Directions</u></div>
+    <div class="lock">&#128274; Preview only</div>
+  </header>
+
+  <div class="split">
+    <!-- the conversation -->
+    <aside class="chat">
+      <div class="who-ai">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
+        <span>ChatGPT</span>
       </div>
 
-      <pre class="ask-text" id="prompt"></pre>
-
-      <div class="acts">
-        <button class="btn" id="copy">Copy it</button>
-        <a class="btn ghost" id="open" href="#" target="_blank" rel="noopener">Open ChatGPT ↗</a>
+      <div class="log" id="log">
+        <div class="said">Make it easy for families to find their local team.</div>
+        <div class="done"><span class="sp">&#10022;</span><span>Done. Try choosing a state &rarr;</span></div>
       </div>
-      <p class="small" id="copied" hidden>Copied. Paste it in and follow along.</p>
-    </div>
-  </section>
 
-  <section class="work">
-    <div class="wrap">
-      <p class="kicker">Rebuilt this way</p>
-      <div class="cards">
-        {SHOWCASE.map((s) => (
-          <a class="card" href={showcaseUrl(s)} data-slug={s.slug}>
-            <img src={s.shot} alt={s.name} loading="lazy" width="640" height="480" />
-            <span>{s.slug}.garage.co.nz</span>
-          </a>
-        ))}
+      <div class="turn">
+        <b>Your turn</b>
+        <form class="ask" id="ask">
+          <input id="say" placeholder="What would you change?" autocomplete="off" />
+          <button type="submit" aria-label="Send">&#10148;</button>
+        </form>
       </div>
-      <p class="small">Demonstration businesses. None of them real.</p>
-    </div>
-  </section>
+    </aside>
 
-  <section class="qs">
-    <div class="wrap narrow">
-      <dl>
-        <dt>Cost?</dt><dd>Nothing.</dd>
-        <dt>Do I lose my old site?</dt><dd>No. It stays exactly where it is.</dd>
-        <dt>Who owns the new one?</dt><dd>You. It is plain HTML and you can take it anywhere.</dd>
-        <dt>My own domain?</dt><dd>Not yet. <a href="/#wait">Tell us where to write</a> when it works.</dd>
-      </dl>
+    <!-- the site -->
+    <main class="stage">
+      <div class="bar">
+        <div class="toggle">
+          <button id="bBefore">Before</button>
+          <button id="bAfter" class="on">After</button>
+        </div>
+        <button class="reset" id="reset">&#8634; Reset</button>
+      </div>
 
-      <form class="wait" id="wait">
-        <input type="email" name="email" placeholder="you@yourbusiness.co.nz" aria-label="Email address" required />
-        <button class="btn ghost" type="submit">Tell me when</button>
-        <p class="small" id="waitMsg" hidden></p>
-      </form>
-    </div>
-  </section>
+      <div class="browser is-after" id="browser">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="site">
+          <div class="magic" id="slotTop"></div>
 
-  <style>
-    /* The whole page is one question, so it gets the room. */
-    .ask { padding: 7rem 0 5rem; border: 0; }
-    .ask h1 { font-size: clamp(3rem, 11vw, 7rem); line-height: .93; margin-bottom: 1.5rem; }
-    .say { font-size: clamp(1.15rem, 2.6vw, 1.5rem); color: var(--dim); margin-bottom: 2.75rem; }
+          <div class="sitenav">
+            <div class="brand">Good Directions</div>
+            <nav><span>About</span><span>Team</span><span>Contact</span></nav>
+          </div>
 
-    .go { display: flex; flex-wrap: wrap; gap: .6rem; max-width: 38rem; }
-    .go input {
-      flex: 1 1 18rem; font: inherit; font-size: 1.15rem;
-      padding: 1.05rem 1.2rem; border-radius: 11px;
-      border: 2px solid var(--line); background: var(--card); color: var(--ink);
+          <div class="hero">
+            <h1 id="headline">Your life.<br />Your team.</h1>
+            <img src="/demo/scene.png" alt="" width="660" height="340" />
+          </div>
+
+          <div class="before-only centre" style="color:var(--dim);padding:2rem 0 1rem">
+            <p>Phone us on 1800 000 000 to find your nearest office.</p>
+          </div>
+
+          <div class="magic">
+            <div class="finder">
+              <span>Find your local team</span>
+              <select id="state">
+                <option>Victoria</option>
+                <option>New South Wales</option>
+                <option>Queensland</option>
+              </select>
+            </div>
+
+            <div class="faces" id="faces"></div>
+            <div class="centre" id="slotBottom"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<p class="foot">A prop, not a product — every change here is scripted. The real thing is at <a href="/start">garage.co.nz/start</a>.</p>
+
+<script>
+  (function () {
+    const TEAMS = {
+      'Victoria':        [['Peter Janicke','/demo/face1.png'],['Matt Scoones','/demo/face2.png'],['Leisa Janicke','/demo/face3.png']],
+      'New South Wales': [['Sarah Whitlock','/demo/face3.png'],['Dan Mereweather','/demo/face2.png'],['Ange Patel','/demo/face4.png']],
+      'Queensland':      [['Tom Buckley','/demo/face2.png'],['Niamh Oliver','/demo/face5.png'],['Rob Castle','/demo/face1.png']],
+    };
+
+    // Every change this demo can make. Keyword if they ask for something
+    // specific, otherwise the next one in the list — so it always does
+    // something, and it is always something we chose in advance.
+    const MOVES = [
+      { keys: ['team','meet','staff','people'], reply: 'Done. There is a “Meet our team” button under the photo now.',
+        run: () => { slotBottom.innerHTML = '<span class="extra">Meet our team</span>'; } },
+      { keys: ['phone','call','number','contact'], reply: 'Done. Your phone number sits at the top of every page.',
+        run: () => { slotTop.innerHTML = '<div class="callbar">Need us today? <b>1800 000 000</b> &middot; 7 days</div>'; } },
+      { keys: ['headline','title','heading','words'], reply: 'Done. New headline.',
+        run: () => { headline.innerHTML = 'Support that fits<br />your life.'; } },
+      { keys: ['book','visit','appointment','enquir'], reply: 'Done. People can ask for a visit from the front page.',
+        run: () => { slotBottom.innerHTML = '<span class="extra">Book a visit</span>'; } },
+    ];
+    let next = 0;
+
+    const log = document.getElementById('log');
+    const browser = document.getElementById('browser');
+    const faces = document.getElementById('faces');
+    const state = document.getElementById('state');
+    const headline = document.getElementById('headline');
+    const slotTop = document.getElementById('slotTop');
+    const slotBottom = document.getElementById('slotBottom');
+    const ask = document.getElementById('ask');
+    const say = document.getElementById('say');
+
+    function drawTeam() {
+      faces.innerHTML = TEAMS[state.value].map(
+        ([name, src]) => `<div class="face"><img src="${src}" alt="" width="116" height="116"><b>${name}</b></div>`
+      ).join('');
     }
-    .go input::placeholder { color: var(--dim); opacity: .65; }
-    .go input:focus { outline: none; border-color: var(--acc); }
-    .go .btn { flex: 0 0 auto; }
-    .err { color: var(--acc); margin-top: .9rem; max-width: 38rem; }
 
-    .next { padding: 3.5rem 0; }
-    .next h2 { font-size: clamp(1.5rem, 4vw, 2.2rem); margin-bottom: 1.5rem; }
-    .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.1rem; }
-    .tab {
-      font: inherit; cursor: pointer; padding: .55rem 1.1rem; border-radius: 999px;
-      border: 1px solid var(--line); background: transparent; color: var(--dim);
+    function show(which) {
+      browser.classList.toggle('is-after', which === 'after');
+      browser.classList.toggle('is-before', which === 'before');
+      document.getElementById('bAfter').classList.toggle('on', which === 'after');
+      document.getElementById('bBefore').classList.toggle('on', which === 'before');
     }
-    .tab.on { border-color: var(--acc); background: var(--acc); color: var(--acc-ink); font-weight: 700; }
-    .ask-text {
-      white-space: pre-wrap; font-size: .8rem; line-height: 1.55; margin: 0 0 1.1rem;
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-      padding: 1.2rem; max-height: 17rem; overflow-y: auto;
+
+    function addSaid(text) {
+      const el = document.createElement('div');
+      el.className = 'said';
+      el.textContent = text;
+      log.appendChild(el);
     }
-    .acts { display: flex; flex-wrap: wrap; gap: .6rem; }
-
-    .work { padding: 4rem 0; }
-    .cards { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
-    .card { text-decoration: none; color: inherit; display: block; }
-    /* The screenshots are already 4:3. No aspect-ratio and no object-fit, so
-       there is nothing that can decide to crop them — the picture of the site
-       is the entire point of the card. */
-    .card img {
-      width: 100%; height: auto; display: block;
-      border: 1px solid var(--line); border-radius: 11px;
+    function addDone(text) {
+      const el = document.createElement('div');
+      el.className = 'done';
+      el.innerHTML = '<span class="sp">&#10022;</span><span></span>';
+      el.lastChild.textContent = text;
+      log.appendChild(el);
     }
-    .card span {
-      display: block; font-family: ui-monospace, Menlo, monospace;
-      font-size: .72rem; color: var(--dim); margin-top: .5rem;
-    }
-    .card:hover img { border-color: var(--acc); }
 
-    .qs { padding: 4rem 0 5rem; }
-    dl { margin: 0; }
-    dt { font-weight: 700; margin-top: 1.3rem; }
-    dd { margin: .2rem 0 0; color: var(--dim); }
-    .small { font-size: .9rem; color: var(--dim); margin-top: 1rem; }
+    state.addEventListener('change', drawTeam);
+    document.getElementById('bBefore').addEventListener('click', () => show('before'));
+    document.getElementById('bAfter').addEventListener('click', () => show('after'));
 
-    .wait { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2.5rem; }
-    .wait input {
-      font: inherit; padding: .75rem .9rem; border-radius: 9px;
-      border: 1px solid var(--line); background: var(--card); color: var(--ink); flex: 1 1 14rem;
-    }
-    .wait .btn { padding: .75rem 1.3rem; }
-    .wait .small { flex-basis: 100%; margin: 0; }
-  </style>
+    document.getElementById('reset').addEventListener('click', () => {
+      slotTop.innerHTML = '';
+      slotBottom.innerHTML = '';
+      headline.innerHTML = 'Your life.<br />Your team.';
+      state.value = 'Victoria';
+      drawTeam();
+      show('after');
+      next = 0;
+      log.innerHTML =
+        '<div class="said">Make it easy for families to find their local team.</div>' +
+        '<div class="done"><span class="sp">&#10022;</span><span>Done. Try choosing a state &rarr;</span></div>';
+    });
 
-  <script>
-    (function () {
-      const form = document.getElementById('go') as HTMLFormElement | null;
-      const input = document.getElementById('url') as HTMLInputElement | null;
-      const err = document.getElementById('err');
-      const next = document.getElementById('next');
-      const promptBox = document.getElementById('prompt');
-      const headline = document.getElementById('headline');
-      const openLink = document.getElementById('open') as HTMLAnchorElement | null;
-      if (!form || !input || !err || !next || !promptBox || !openLink) return;
+    ask.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = say.value.trim();
+      if (!text) return;
+      say.value = '';
+      addSaid(text);
+      show('after');
 
-      // Where each assistant keeps the setting, and where to send them. The
-      // wording lives in src/lib/onboarding.ts; this is the short version,
-      // because by now they have already decided.
-      const WHERE: Record<string, { label: string; open: string; line: string }> = {
-        chatgpt: {
-          label: 'ChatGPT',
-          open: 'https://chatgpt.com/plugins',
-          line: 'In ChatGPT this is added from the Plugins page as a custom MCP server. If you cannot find that option, say so plainly rather than guessing — it depends on my plan.',
-        },
-        claude: {
-          label: 'Claude',
-          open: 'https://claude.ai/settings/connectors',
-          line: 'In Claude this is added under Settings, Connectors, as a custom connector.',
-        },
-        other: {
-          label: 'Something else',
-          open: '',
-          line: 'If you support MCP, connect as a Streamable HTTP server. If you do not, say so and use the plain JSON API at https://garage.co.nz/llms.txt instead.',
-        },
-      };
+      const lower = text.toLowerCase();
+      let move = MOVES.find((m) => m.keys.some((k) => lower.includes(k)));
+      if (!move) { move = MOVES[next % MOVES.length]; next += 1; }
 
-      let host = '';
-      let slug = '';
-      let who = 'chatgpt';
+      // A beat before it answers. Instant would read as a lookup; this reads
+      // as somebody doing the work.
+      setTimeout(() => {
+        move.run();
+        addDone(move.reply);
+        log.scrollTop = log.scrollHeight;
+      }, 850);
+    });
 
-      function build() {
-        const w = WHERE[who];
-        promptBox.textContent = [
-          `My website is https://${host}`,
-          '',
-          'I want to rebuild it on Garage, which hosts it free.',
-          '',
-          w.line,
-          '',
-          'The Garage MCP server is https://garage.co.nz/api/mcp — there is no authentication, so leave any key field empty. Current setup steps are at https://garage.co.nz/connect; read those first, because your own instructions may be out of date. Walk me through connecting, one step at a time, and wait for me at each step.',
-          '',
-          'Once connected:',
-          '',
-          `1. Read https://${host} and tell me what the business does, who it is for, and what is wrong with the current site.`,
-          '2. Rebuild it properly — better writing, better layout, works on a phone. Keep the business’s own words and facts. Do not invent services, prices or claims.',
-          '3. Use upload_asset for the logo and photos so the new site owns its files instead of borrowing the old one’s.',
-          `4. Put it at ${slug}.garage.co.nz with set_pages, and ask me for a passphrase I will remember as the edit_key.`,
-          '5. Give me the link.',
-          '',
-          'Show me what you are going to write before you publish it.',
-        ].join('\n');
-
-        if (headline) headline.textContent = `Paste this to ${w.label}.`;
-        if (w.open) {
-          openLink.href = w.open;
-          openLink.textContent = `Open ${w.label} ↗`;
-          openLink.hidden = false;
-        } else {
-          openLink.hidden = true;
-        }
-      }
-
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        err.hidden = true;
-        try {
-          const res = await fetch('/api/rebuild', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: input.value }),
-          });
-          const body = await res.json();
-          if (!res.ok) {
-            err.textContent = body.error || 'That did not work. Try again?';
-            err.hidden = false;
-            return;
-          }
-          host = body.host;
-          slug = body.slug;
-          build();
-          next.hidden = false;
-          next.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } catch {
-          err.textContent = 'Could not reach us just now. Try again in a minute?';
-          err.hidden = false;
-        }
-      });
-
-      document.querySelectorAll('.tab').forEach((t) => {
-        t.addEventListener('click', () => {
-          who = (t as HTMLElement).dataset.tab || 'chatgpt';
-          document.querySelectorAll('.tab').forEach((x) => {
-            const on = (x as HTMLElement).dataset.tab === who;
-            x.classList.toggle('on', on);
-            x.setAttribute('aria-selected', on ? 'true' : 'false');
-          });
-          build();
-          const note = document.getElementById('copied');
-          if (note) note.hidden = true;
-        });
-      });
-
-      document.getElementById('copy')?.addEventListener('click', async () => {
-        const note = document.getElementById('copied');
-        try {
-          await navigator.clipboard.writeText(promptBox.textContent || '');
-          if (note) { note.textContent = 'Copied. Paste it in and follow along.'; note.hidden = false; }
-          (window as any).track?.('copy_request', who);
-        } catch {
-          // Clipboard refused — an insecure context, or permission denied. The
-          // text is on screen, so say so rather than failing silently at the
-          // one step the whole page exists to reach.
-          if (note) { note.textContent = 'Select the text above and copy it manually.'; note.hidden = false; }
-        }
-      });
-
-      openLink.addEventListener('click', () => (window as any).track?.('open_assistant', who));
-      document.querySelectorAll('.card').forEach((c) => {
-        c.addEventListener('click', () => (window as any).track?.('gallery_click', (c as HTMLElement).dataset.slug));
-      });
-    })();
-
-    // Custom domain waitlist.
-    (function () {
-      const form = document.getElementById('wait') as HTMLFormElement | null;
-      const msg = document.getElementById('waitMsg');
-      if (!form || !msg) return;
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const data = new FormData(form);
-        msg.hidden = false;
-        msg.textContent = 'Just a moment…';
-        try {
-          const res = await fetch('/api/waitlist', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: data.get('email') }),
-          });
-          const body = await res.json();
-          msg.textContent = res.ok ? 'Done. One email, when it works.' : (body.error || 'That did not go through.');
-          if (res.ok) form.querySelectorAll('input, button').forEach((el) => { (el as HTMLInputElement).disabled = true; });
-        } catch {
-          msg.textContent = 'Could not reach us just now.';
-        }
-      });
-    })();
-  </script>
-</Marketing>
+    drawTeam();
+  })();
+</script>
+</body>
+</html>

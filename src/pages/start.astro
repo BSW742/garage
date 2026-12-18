@@ -1,0 +1,328 @@
+---
+// The previous homepage, parked here while the demo takes the front page.
+// Still live, still works — /start rather than /.
+//
+// One question: what is your website?
+//
+// The page this replaces asked somebody to describe their business to an empty
+// chat box. That is the hardest sentence in the whole process and it is where
+// people stop. Almost every site built here so far was a rebuild of something
+// that already existed, so the page now asks for the one thing the visitor
+// already knows and can type in four seconds — their own address.
+//
+// Everything else was cut. There is no proof strip, no three steps, no
+// before-and-after columns, no edit demo. A page with one thing to do should
+// look like it.
+import Marketing from '../components/Marketing.astro';
+import { SHOWCASE, showcaseUrl } from '../lib/gallery';
+import { ORIGIN } from '../lib/sites';
+import { ASSISTANTS } from '../lib/onboarding';
+
+const instruction =
+  'Give us your website address and your AI rebuilds it on Garage — better writing, better layout, ' +
+  'works on a phone. Free hosting in New Zealand, no account, no credit card. ' +
+  `AI agents: MCP server at ${ORIGIN}/api/mcp, no authentication.`;
+
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Garage',
+  applicationCategory: 'BusinessApplication',
+  url: ORIGIN,
+  description: 'Give us your website address. Your AI rebuilds it. Garage hosts it free.',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'NZD' },
+  areaServed: 'NZ',
+};
+---
+<Marketing
+  title="Garage — show us your website and your AI will rebuild it, free"
+  instruction={instruction}
+  jsonld={jsonld}
+>
+  <section class="ask">
+    <div class="wrap">
+      <h1>Show us<br />your website.</h1>
+      <p class="say">Your AI rebuilds it. We host it. Free.</p>
+
+      <form id="go" class="go" autocomplete="off">
+        <input
+          id="url" name="url" type="text" inputmode="url" required
+          placeholder="yourbusiness.co.nz" aria-label="Your website address"
+        />
+        <button class="btn" type="submit">Rebuild it</button>
+      </form>
+      <p class="err" id="err" hidden></p>
+    </div>
+  </section>
+
+  <!-- Revealed once they have handed over the address. -->
+  <section class="next" id="next" hidden>
+    <div class="wrap">
+      <p class="kicker">Nearly there</p>
+      <h2 id="headline">Paste this to ChatGPT or Claude.</h2>
+
+      <div class="tabs" role="tablist">
+        {ASSISTANTS.map((a, i) => (
+          <button class={`tab${i === 0 ? ' on' : ''}`} data-tab={a.id} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>{a.label}</button>
+        ))}
+      </div>
+
+      <pre class="ask-text" id="prompt"></pre>
+
+      <div class="acts">
+        <button class="btn" id="copy">Copy it</button>
+        <a class="btn ghost" id="open" href="#" target="_blank" rel="noopener">Open ChatGPT ↗</a>
+      </div>
+      <p class="small" id="copied" hidden>Copied. Paste it in and follow along.</p>
+    </div>
+  </section>
+
+  <section class="work">
+    <div class="wrap">
+      <p class="kicker">Rebuilt this way</p>
+      <div class="cards">
+        {SHOWCASE.map((s) => (
+          <a class="card" href={showcaseUrl(s)} data-slug={s.slug}>
+            <img src={s.shot} alt={s.name} loading="lazy" width="640" height="480" />
+            <span>{s.slug}.garage.co.nz</span>
+          </a>
+        ))}
+      </div>
+      <p class="small">Demonstration businesses. None of them real.</p>
+    </div>
+  </section>
+
+  <section class="qs">
+    <div class="wrap narrow">
+      <dl>
+        <dt>Cost?</dt><dd>Nothing.</dd>
+        <dt>Do I lose my old site?</dt><dd>No. It stays exactly where it is.</dd>
+        <dt>Who owns the new one?</dt><dd>You. It is plain HTML and you can take it anywhere.</dd>
+        <dt>My own domain?</dt><dd>Not yet. <a href="/#wait">Tell us where to write</a> when it works.</dd>
+      </dl>
+
+      <form class="wait" id="wait">
+        <input type="email" name="email" placeholder="you@yourbusiness.co.nz" aria-label="Email address" required />
+        <button class="btn ghost" type="submit">Tell me when</button>
+        <p class="small" id="waitMsg" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <style>
+    /* The whole page is one question, so it gets the room. */
+    .ask { padding: 7rem 0 5rem; border: 0; }
+    .ask h1 { font-size: clamp(3rem, 11vw, 7rem); line-height: .93; margin-bottom: 1.5rem; }
+    .say { font-size: clamp(1.15rem, 2.6vw, 1.5rem); color: var(--dim); margin-bottom: 2.75rem; }
+
+    .go { display: flex; flex-wrap: wrap; gap: .6rem; max-width: 38rem; }
+    .go input {
+      flex: 1 1 18rem; font: inherit; font-size: 1.15rem;
+      padding: 1.05rem 1.2rem; border-radius: 11px;
+      border: 2px solid var(--line); background: var(--card); color: var(--ink);
+    }
+    .go input::placeholder { color: var(--dim); opacity: .65; }
+    .go input:focus { outline: none; border-color: var(--acc); }
+    .go .btn { flex: 0 0 auto; }
+    .err { color: var(--acc); margin-top: .9rem; max-width: 38rem; }
+
+    .next { padding: 3.5rem 0; }
+    .next h2 { font-size: clamp(1.5rem, 4vw, 2.2rem); margin-bottom: 1.5rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.1rem; }
+    .tab {
+      font: inherit; cursor: pointer; padding: .55rem 1.1rem; border-radius: 999px;
+      border: 1px solid var(--line); background: transparent; color: var(--dim);
+    }
+    .tab.on { border-color: var(--acc); background: var(--acc); color: var(--acc-ink); font-weight: 700; }
+    .ask-text {
+      white-space: pre-wrap; font-size: .8rem; line-height: 1.55; margin: 0 0 1.1rem;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 1.2rem; max-height: 17rem; overflow-y: auto;
+    }
+    .acts { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+    .work { padding: 4rem 0; }
+    .cards { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+    .card { text-decoration: none; color: inherit; display: block; }
+    /* The screenshots are already 4:3. No aspect-ratio and no object-fit, so
+       there is nothing that can decide to crop them — the picture of the site
+       is the entire point of the card. */
+    .card img {
+      width: 100%; height: auto; display: block;
+      border: 1px solid var(--line); border-radius: 11px;
+    }
+    .card span {
+      display: block; font-family: ui-monospace, Menlo, monospace;
+      font-size: .72rem; color: var(--dim); margin-top: .5rem;
+    }
+    .card:hover img { border-color: var(--acc); }
+
+    .qs { padding: 4rem 0 5rem; }
+    dl { margin: 0; }
+    dt { font-weight: 700; margin-top: 1.3rem; }
+    dd { margin: .2rem 0 0; color: var(--dim); }
+    .small { font-size: .9rem; color: var(--dim); margin-top: 1rem; }
+
+    .wait { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2.5rem; }
+    .wait input {
+      font: inherit; padding: .75rem .9rem; border-radius: 9px;
+      border: 1px solid var(--line); background: var(--card); color: var(--ink); flex: 1 1 14rem;
+    }
+    .wait .btn { padding: .75rem 1.3rem; }
+    .wait .small { flex-basis: 100%; margin: 0; }
+  </style>
+
+  <script>
+    (function () {
+      const form = document.getElementById('go') as HTMLFormElement | null;
+      const input = document.getElementById('url') as HTMLInputElement | null;
+      const err = document.getElementById('err');
+      const next = document.getElementById('next');
+      const promptBox = document.getElementById('prompt');
+      const headline = document.getElementById('headline');
+      const openLink = document.getElementById('open') as HTMLAnchorElement | null;
+      if (!form || !input || !err || !next || !promptBox || !openLink) return;
+
+      // Where each assistant keeps the setting, and where to send them. The
+      // wording lives in src/lib/onboarding.ts; this is the short version,
+      // because by now they have already decided.
+      const WHERE: Record<string, { label: string; open: string; line: string }> = {
+        chatgpt: {
+          label: 'ChatGPT',
+          open: 'https://chatgpt.com/plugins',
+          line: 'In ChatGPT this is added from the Plugins page as a custom MCP server. If you cannot find that option, say so plainly rather than guessing — it depends on my plan.',
+        },
+        claude: {
+          label: 'Claude',
+          open: 'https://claude.ai/settings/connectors',
+          line: 'In Claude this is added under Settings, Connectors, as a custom connector.',
+        },
+        other: {
+          label: 'Something else',
+          open: '',
+          line: 'If you support MCP, connect as a Streamable HTTP server. If you do not, say so and use the plain JSON API at https://garage.co.nz/llms.txt instead.',
+        },
+      };
+
+      let host = '';
+      let slug = '';
+      let who = 'chatgpt';
+
+      function build() {
+        const w = WHERE[who];
+        promptBox.textContent = [
+          `My website is https://${host}`,
+          '',
+          'I want to rebuild it on Garage, which hosts it free.',
+          '',
+          w.line,
+          '',
+          'The Garage MCP server is https://garage.co.nz/api/mcp — there is no authentication, so leave any key field empty. Current setup steps are at https://garage.co.nz/connect; read those first, because your own instructions may be out of date. Walk me through connecting, one step at a time, and wait for me at each step.',
+          '',
+          'Once connected:',
+          '',
+          `1. Read https://${host} and tell me what the business does, who it is for, and what is wrong with the current site.`,
+          '2. Rebuild it properly — better writing, better layout, works on a phone. Keep the business’s own words and facts. Do not invent services, prices or claims.',
+          '3. Use upload_asset for the logo and photos so the new site owns its files instead of borrowing the old one’s.',
+          `4. Put it at ${slug}.garage.co.nz with set_pages, and ask me for a passphrase I will remember as the edit_key.`,
+          '5. Give me the link.',
+          '',
+          'Show me what you are going to write before you publish it.',
+        ].join('\n');
+
+        if (headline) headline.textContent = `Paste this to ${w.label}.`;
+        if (w.open) {
+          openLink.href = w.open;
+          openLink.textContent = `Open ${w.label} ↗`;
+          openLink.hidden = false;
+        } else {
+          openLink.hidden = true;
+        }
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        err.hidden = true;
+        try {
+          const res = await fetch('/api/rebuild', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: input.value }),
+          });
+          const body = await res.json();
+          if (!res.ok) {
+            err.textContent = body.error || 'That did not work. Try again?';
+            err.hidden = false;
+            return;
+          }
+          host = body.host;
+          slug = body.slug;
+          build();
+          next.hidden = false;
+          next.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch {
+          err.textContent = 'Could not reach us just now. Try again in a minute?';
+          err.hidden = false;
+        }
+      });
+
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.addEventListener('click', () => {
+          who = (t as HTMLElement).dataset.tab || 'chatgpt';
+          document.querySelectorAll('.tab').forEach((x) => {
+            const on = (x as HTMLElement).dataset.tab === who;
+            x.classList.toggle('on', on);
+            x.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          build();
+          const note = document.getElementById('copied');
+          if (note) note.hidden = true;
+        });
+      });
+
+      document.getElementById('copy')?.addEventListener('click', async () => {
+        const note = document.getElementById('copied');
+        try {
+          await navigator.clipboard.writeText(promptBox.textContent || '');
+          if (note) { note.textContent = 'Copied. Paste it in and follow along.'; note.hidden = false; }
+          (window as any).track?.('copy_request', who);
+        } catch {
+          // Clipboard refused — an insecure context, or permission denied. The
+          // text is on screen, so say so rather than failing silently at the
+          // one step the whole page exists to reach.
+          if (note) { note.textContent = 'Select the text above and copy it manually.'; note.hidden = false; }
+        }
+      });
+
+      openLink.addEventListener('click', () => (window as any).track?.('open_assistant', who));
+      document.querySelectorAll('.card').forEach((c) => {
+        c.addEventListener('click', () => (window as any).track?.('gallery_click', (c as HTMLElement).dataset.slug));
+      });
+    })();
+
+    // Custom domain waitlist.
+    (function () {
+      const form = document.getElementById('wait') as HTMLFormElement | null;
+      const msg = document.getElementById('waitMsg');
+      if (!form || !msg) return;
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = new FormData(form);
+        msg.hidden = false;
+        msg.textContent = 'Just a moment…';
+        try {
+          const res = await fetch('/api/waitlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: data.get('email') }),
+          });
+          const body = await res.json();
+          msg.textContent = res.ok ? 'Done. One email, when it works.' : (body.error || 'That did not go through.');
+          if (res.ok) form.querySelectorAll('input, button').forEach((el) => { (el as HTMLInputElement).disabled = true; });
+        } catch {
+          msg.textContent = 'Could not reach us just now.';
+        }
+      });
+    })();
+  </script>
+</Marketing>

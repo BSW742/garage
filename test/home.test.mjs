@@ -16,7 +16,8 @@
 import vm from 'node:vm';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8799';
-const html = await (await fetch(BASE + '/', { headers: { Host: 'garage.co.nz' } })).text();
+// The demo took the front page; the real homepage lives at /start.
+const html = await (await fetch(BASE + '/start', { headers: { Host: 'garage.co.nz' } })).text();
 
 // Astro bundles and minifies component scripts, so variable names are gone.
 // String literals survive, so the script is found by what it says.
